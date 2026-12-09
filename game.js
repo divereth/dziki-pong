@@ -23,6 +23,8 @@
   const BLACK_BALL_PULL = 300, BLACK_BALL_CENTER_TOLERANCE = .5, MAX_OBSTACLE_SPEED = 180;
   const FROZEN_SPEED = .58, FIREBALL_SPEED = 1.5;
   const PADDLE_EFFECT_DURATION = 30, PADDLE_FROZEN_SPEED = .4;
+  const INITIAL_LIVES = 3, SHOT_COOLDOWN = 1.15, SHOT_SPEED = 660, SHOT_RADIUS = 5;
+  const bullets = [];
   function makeBall(x, y, vx, vy) {
     return { x, y, vx, vy, sizeScale: 1, trail: [], effect: null, blackBallTime: 0, absorbedObstacles: [] };
   }
@@ -34,7 +36,8 @@
   const state = { mode: 'ready', twoPlayer: false, targetScore: 10, cpu: 0, human: 0, left: (H-PH)/2, right: (H-PH)/2,
     balls: [makeBall(W/2+90,H/2,0,0)], splitUsed: false, paddleEffects: { left: null, right: null },
     barriers: { left: false, right: false }, barrierAge: { left: null, right: null },
-    delay: 0, aiTimer: 0, aiTarget: H/2, rally: 0, time: 0 };
+    lives: { left: INITIAL_LIVES, right: INITIAL_LIVES }, gunCooldown: { left: 0, right: 0 },
+    delay: 0, aiTimer: 0, aiShotTimer: 2.4, aiTarget: H/2, rally: 0, time: 0 };
   const keys = new Set(), particles = [];
   const controls = {
     left: { target: null, pointerId: null, velocity: 0 },
@@ -94,11 +97,13 @@
     $('right-detail').textContent=twoPlayer ? 'Prawa · mysz / dotyk' : 'Prawa strona · gracz';
     $('left-court-label').textContent=twoPlayer ? 'DOTYK / GRACZ 1' : 'CPU / 01';
     $('right-court-label').textContent=twoPlayer ? 'DOTYK / GRACZ 2' : 'PLAYER / 02';
+    $('gun-help').textContent=twoPlayer ? 'STRZAŁ: G/F · DOTKNIJ SWOJEJ POŁOWY' : 'STRZAŁ: F · KLIKNIJ LUB DOTKNIJ';
+    updateLives();
 
 
     canvas.setAttribute('aria-label',twoPlayer
-      ? 'Gracz 1: W i S lub dotyk lewej połowy planszy, także przestrzeni za paletką. Gracz 2: strzałki góra/dół, mysz lub dotyk prawej połowy, także przestrzeni za paletką. Możecie dotykać obu połówek jednocześnie.'
-      : 'Komputer po lewej. Twoja platforma po prawej: strzałki góra/dół, mysz lub dotyk; możesz dotykać przestrzeni za paletką.');
+      ? 'Gracz 1: W i S do ruchu, G strzela lub dotknij lewej połowy planszy. Gracz 2: strzałki góra/dół do ruchu, F strzela lub dotknij prawej połowy planszy. Możecie dotykać obu połówek jednocześnie.'
+      : 'Komputer po lewej. Twoja platforma po prawej: strzałki góra/dół, F strzela, mysz lub dotyk porusza paletką i strzela.');
     start();
   }
 
@@ -141,10 +146,81 @@
     $('cpu-score').textContent = state.cpu; $('human-score').textContent = state.human;
     $('announcement').textContent = `${leftName()} ${state.cpu}, ${rightName()} ${state.human}.`;
   }
+  function lifeWord(count) { return count === 1 ? 'życie' : count >= 2 && count <= 4 ? 'życia' : 'żyć'; }
+  function updateLives() {
+    for (const side of ['left','right']) {
+      const meter = $(`${side}-lives`), count = state.lives[side];
+      meter.setAttribute('aria-label', `${side === 'left' ? leftName() : rightName()}: ${count} ${lifeWord(count)}`);
+      meter.querySelectorAll('.life-heart').forEach((heart,index)=>heart.classList.toggle('spent',index>=count));
+    }
+  }
+  function finishMatch(winnerSide, description) {
+    state.mode = 'ended'; syncCourtCursor(); $('pause').disabled = true; $('round-message').textContent = '';
+    bullets.length = 0; resetControls();
+    const winner = winnerSide === 'left' ? leftName() : rightName();
+    const title = state.twoPlayer ? `${winner} wygrywa!` : winnerSide === 'right' ? 'Dzikie zwycięstwo!' : 'Komputer wygrywa.';
+    overlay(title, description, 'Gramy rewanż! ↗', 'KONIEC MECZU');
+    $('status').textContent = `${winner} — zwycięstwo! Mecz do ${targetScoreText()}.`;
+    $('announcement').textContent += ` ${title}`;
+    $('play').focus({preventScroll:true});
+  }
+  function fire(side) {
+    if (state.mode !== 'playing' || state.delay > 0 || state.gunCooldown[side] > 0 || state.lives[side] <= 0) return false;
+    const direction = side === 'left' ? 1 : -1;
+    const paddleY = state[side];
+    bullets.push({
+      owner: side,
+      x: side === 'left' ? LX + PW + 15 + SHOT_RADIUS : RX - 15 - SHOT_RADIUS,
+      y: paddleY + PH / 2,
+      vx: direction * SHOT_SPEED,
+    });
+    state.gunCooldown[side] = SHOT_COOLDOWN;
+    burst(side === 'left' ? LX + PW : RX, paddleY + PH / 2, side === 'left' ? '#ff9a62' : '#d7ff3f', 5);
+    tone(side === 'left' ? 330 : 520, .055, 'square');
+    return true;
+  }
+  function hitByShot(bullet, targetSide) {
+    state.lives[targetSide] = Math.max(0, state.lives[targetSide] - 1);
+    updateLives();
+    const targetName = targetSide === 'left' ? leftName() : rightName();
+    const shooterName = bullet.owner === 'left' ? leftName() : rightName();
+    const remaining = state.lives[targetSide];
+    const message = `${shooterName} trafia! ${targetName} traci ${remaining} ${lifeWord(remaining)}.`;
+    burst(bullet.x, bullet.y, targetSide === 'left' ? '#ff9a62' : '#d7ff3f', 20);
+    tone(remaining ? 210 : 110, .18, 'triangle');
+    $('status').textContent = message;
+    $('announcement').textContent = message;
+    if (remaining === 0) {
+      finishMatch(bullet.owner, `${targetName} traci ostatnie życie. ${leftName()} ${state.cpu} : ${state.human} ${rightName()}.`);
+      return true;
+    }
+    return false;
+  }
+  function updateBullets(dt) {
+    for (const side of ['left','right']) state.gunCooldown[side] = Math.max(0, state.gunCooldown[side] - dt);
+    for (let i=bullets.length-1;i>=0;i--) {
+      const bullet = bullets[i], targetSide = bullet.owner === 'left' ? 'right' : 'left';
+      bullet.x += bullet.vx * dt;
+      const paddleX = targetSide === 'left' ? LX : RX;
+      const paddleY = state[targetSide];
+      const touchesPaddle = bullet.x + SHOT_RADIUS >= paddleX
+        && bullet.x - SHOT_RADIUS <= paddleX + PW
+        && bullet.y + SHOT_RADIUS >= paddleY
+        && bullet.y - SHOT_RADIUS <= paddleY + PH;
+      if (touchesPaddle) {
+        bullets.splice(i,1);
+        if (hitByShot(bullet,targetSide)) return true;
+      } else if (bullet.x < -SHOT_RADIUS || bullet.x > W + SHOT_RADIUS) {
+        bullets.splice(i,1);
+      }
+    }
+    return false;
+  }
   function targetScoreText() { return `${state.targetScore} ${state.targetScore===1 ? 'punktu' : 'punktów'}`; }
   function serve(direction) {
     const angle = Math.random()*.7-.35;
     // Keep serves clear of the center obstacle field.
+    bullets.length = 0;
     state.balls = [makeBall(W/2+direction*90,H/2,direction*SERVE_SPEED*Math.cos(angle),SERVE_SPEED*Math.sin(angle))];
     if (!state.barriers.left && state.human-state.cpu >= 3) {
       state.barriers.left = true; state.barrierAge.left = 0;
@@ -226,11 +302,14 @@
     $('target-score').value = state.targetScore;
     $('target-score-unit').textContent = state.targetScore===1 ? 'punktu' : 'punktów';
     state.cpu = state.human = 0; state.left = state.right = (H-PH)/2;
+    state.lives.left = state.lives.right = INITIAL_LIVES;
+    state.gunCooldown.left = state.gunCooldown.right = 0;
+    state.aiShotTimer = 2.4;
     state.barriers.left = state.barriers.right = false;
     state.barrierAge.left = state.barrierAge.right = null;
     state.mode = 'playing'; syncCourtCursor(); state.aiTimer = 0; resetControls();
     obstacles.length = 0; nextObstacleSide = 'left'; state.paddleEffects.left = state.paddleEffects.right = null;
-    particles.length = 0; keys.clear(); scores();
+    particles.length = 0; bullets.length = 0; keys.clear(); scores(); updateLives();
     $('overlay').hidden = true; $('pause').disabled = false; $('pause').querySelector('span').textContent = 'Pauza'; $('pause').setAttribute('aria-label','Wstrzymaj mecz');
     $('status').textContent = `Gramy! Mecz do ${targetScoreText()}`; $('round-message').textContent = 'Pierwszy serwis!';
     serve(Math.random()>.5 ? 1 : -1);
@@ -262,15 +341,7 @@
       $('announcement').textContent += ` Nowa przeszkoda: ${name}.`;
     }
     if (state[who] >= state.targetScore) {
-      state.mode = 'ended'; syncCourtCursor(); $('pause').disabled = true; $('round-message').textContent = '';
-      resetControls();
-      const humanWon = who === 'human';
-      const winner=humanWon ? rightName() : leftName();
-      const title=state.twoPlayer ? `${winner} wygrywa!` : humanWon ? 'Dzikie zwycięstwo!' : 'Komputer wygrywa.';
-      overlay(title, `${leftName()} ${state.cpu} : ${state.human} ${rightName()}. Czas na rewanż?`, 'Gramy rewanż! ↗', 'KONIEC MECZU');
-      $('status').textContent = `${winner} — zwycięstwo! Mecz do ${targetScoreText()}.`;
-      $('announcement').textContent += ` ${title}`;
-      $('play').focus({preventScroll:true});
+      finishMatch(who === 'human' ? 'right' : 'left', `${leftName()} ${state.cpu} : ${state.human} ${rightName()}. Czas na rewanż?`);
     }
   }
   function bounce(b, paddleY, direction) {
@@ -572,6 +643,11 @@
     const aiSpeed=COMPUTER_SPEED*paddleSpeedScale('left');
     if (Math.abs(aiDistance)>9) state.left += clamp(aiDistance,-aiSpeed*dt,aiSpeed*dt);
     state.left = clamp(state.left,0,H-PH);
+    state.aiShotTimer -= dt;
+    if (state.aiShotTimer <= 0) {
+      state.aiShotTimer = 2.2 + Math.random() * 1.5;
+      fire('left');
+    }
     }
     if (state.delay>0) {
       state.delay -= dt;
@@ -581,6 +657,7 @@
     // Substeps keep fast balls from passing through small obstacles or paddles.
     const steps=Math.ceil(dt*240), step=dt/steps;
     for(let s=0;s<steps;s++) {
+      if (updateBullets(step)) return;
       for(const b of state.balls) {
         if (b.blackBallTime>0) {
           b.blackBallTime=Math.max(0,b.blackBallTime-step);
@@ -642,6 +719,16 @@
   }
   function rounded(x,y,w,h,r,color) {
     ctx.fillStyle=color; ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
+  }
+  function drawPistol(side,paddleY,color,highlight) {
+    const direction=side==='left' ? 1 : -1;
+    const x=side==='left' ? LX+PW : RX, y=paddleY+PH/2;
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle='#302369';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+direction*15,y);ctx.stroke();
+    ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+direction*2,y);ctx.lineTo(x+direction*15,y);ctx.stroke();
+    ctx.strokeStyle='#302369';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+direction*2,y+2);ctx.lineTo(x+direction*5,y+9);ctx.stroke();
+    ctx.strokeStyle=highlight;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+direction*4,y+3);ctx.lineTo(x+direction*5,y+6);ctx.stroke();
+    ctx.restore();
   }
   function drawCourtBackground() {
     courtBackground.width=canvas.width; courtBackground.height=canvas.height;
@@ -714,6 +801,8 @@
     rounded(RX,state.right,PW,PH,PR,rightColor);
     rounded(LX+4,state.left+13,3,PH-26,2,leftHighlight);
     rounded(RX+4,state.right+13,3,PH-26,2,rightHighlight);
+    drawPistol('left',state.left,leftColor,leftHighlight);
+    drawPistol('right',state.right,rightColor,rightHighlight);
     for(const b of state.balls){
       if(b.capturedBy)continue;
       const color=b.blackBallTime>0 ? '#080711' : ballColor(b);
@@ -723,6 +812,12 @@
       if(b.blackBallTime>0){ctx.strokeStyle='#c3a1ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(b.x,b.y,radius+4,-Math.PI/2,-Math.PI/2+Math.PI*2*b.blackBallTime/BLACK_BALL_DURATION);ctx.stroke();}
       if(b.effect==='frozen'){ctx.strokeStyle='#a8f3ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(b.x,b.y,radius+3,0,Math.PI*2);ctx.stroke();}
       if(b.effect==='fireball'){ctx.strokeStyle='#ffb05c';ctx.lineWidth=2;ctx.beginPath();ctx.arc(b.x,b.y,radius+3,0,Math.PI*2);ctx.stroke();}
+    }
+    for(const bullet of bullets){
+      const color=bullet.owner==='left' ? '#ff9a62' : '#d7ff3f';
+      ctx.save();ctx.shadowColor=color;ctx.shadowBlur=12;
+      rounded(bullet.x-9,bullet.y-3,18,6,3,color);
+      ctx.shadowBlur=0;rounded(bullet.x-5,bullet.y-1,9,2,1,'#fff9d7');ctx.restore();
     }
     for(const p of particles){ctx.globalAlpha=p.life*2;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);}ctx.globalAlpha=1;
   }
@@ -792,6 +887,8 @@
     if(['SELECT','INPUT','TEXTAREA'].includes(event.target.tagName))return;
     const key=event.key.length===1 ? event.key.toLowerCase() : event.key;
     if(['ArrowUp','ArrowDown','w','s'].includes(key)){event.preventDefault();keys.add(key);}
+    if(key==='f' && !event.repeat){event.preventDefault();fire('right');}
+    if(key==='g' && state.twoPlayer && !event.repeat){event.preventDefault();fire('left');}
     if(event.code==='Space' && event.target.tagName!=='BUTTON') {event.preventDefault();if(!event.repeat){if(state.mode==='ready'||state.mode==='ended')start();else pause();}}
     if(event.key==='Escape' && state.mode==='playing')pause();
   });
@@ -828,9 +925,11 @@
   }
   function beginPointer(event) {
     if(state.mode!=='playing' || event.target.closest('button'))return;
+    let fireSide='right';
     if(event.pointerType==='touch' || event.pointerType==='pen') {
       const rect=courtFrame.getBoundingClientRect();
       const side=state.twoPlayer && event.clientX<rect.left+rect.width/2 ? 'left' : 'right';
+      fireSide=side;
       // Keep each finger attached to its starting half even if it crosses the line.
       if(controls[side].pointerId!==null)return;
       touchSides.set(event.pointerId,side);
@@ -838,7 +937,7 @@
       controls[side].velocity=0;
       courtFrame.setPointerCapture(event.pointerId);
     }
-    event.preventDefault();canvas.focus({preventScroll:true});movePointer(event);
+    event.preventDefault();canvas.focus({preventScroll:true});movePointer(event);fire(fireSide);
   }
   function movePointer(event) {
     if(state.mode!=='playing')return;

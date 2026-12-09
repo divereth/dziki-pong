@@ -120,6 +120,14 @@ html:fullscreen .shell,html:-webkit-full-screen .shell{height:calc(100svh - env(
   .scorebar.has-side-bars .score-tools .tool{min-height:24px;padding:1px 3px}
 }
 
+/* Three lives and a clear shooting hint for each match. */
+.player-copy{display:flex;flex-direction:column;gap:2px}
+.player-lives{display:flex;align-items:center;gap:3px;margin-top:1px;color:#ff9a62;font-size:12px;line-height:1}
+.right .player-lives{justify-content:flex-end;color:#d7ff3f}
+.life-heart.spent{opacity:.2}
+.gun-help{position:absolute;bottom:17px;left:50%;transform:translateX(-50%);color:#e2d9ff91;font-family:monospace;font-size:10px;letter-spacing:1px;white-space:nowrap;pointer-events:none}
+@media(max-width:700px){.player-lives{font-size:10px;gap:2px}.gun-help{bottom:13px;font-size:8px;letter-spacing:.5px}}
+
 
 /* PWA install action in the start menu */
 .install-app{display:block;width:100%;margin:0 auto 10px;padding:9px 14px;border:1px solid #7451d7;border-radius:8px;background:#fff;color:#49318f;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 2px 0 #d8ccef}
