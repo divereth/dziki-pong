@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Dziki Pong",
   "short_name": "Dziki Pong",
-  "description": "DZIKI PONG — gra z komputerem lub dla dwóch osób.",
+  "description": "DZIKI PONG — mecz do 5 punktów, punkt dla rywala po utracie 3 żyć.",
   "lang": "pl",
   "start_url": "./",
   "scope": "./",
