@@ -32,6 +32,51 @@ const raycastWalls=[];
 function box(w,h,d,x,y,z,color,parent=scene,shadow=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof color==='string'?material(color):color);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;}
 function label(text,bg='#c5f576',fg='#25382b',w=256,h=128){const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);ctx.fillStyle=fg;ctx.font=`900 ${h*.7}px Arial`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,w/2,h*.53);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return material('#ffffff',{map:tex});}
 
+const filmCanvas=document.createElement('canvas');filmCanvas.width=960;filmCanvas.height=540;
+const filmCtx=filmCanvas.getContext('2d',{alpha:false});
+const filmTexture=new THREE.CanvasTexture(filmCanvas);filmTexture.colorSpace=THREE.SRGBColorSpace;filmTexture.minFilter=THREE.LinearFilter;filmTexture.magFilter=THREE.LinearFilter;filmTexture.generateMipmaps=false;
+const filmScreen=new THREE.Mesh(new THREE.PlaneGeometry(31,17.4375),new THREE.MeshBasicMaterial({map:filmTexture,toneMapped:false}));
+filmScreen.position.set(0,25,-41.61);filmScreen.renderOrder=1;scene.add(filmScreen);
+box(33.2,19.4,.65,0,25,-42,'#263f36',scene,false);
+box(33.5,.12,.82,0,34.78,-41.93,'#8da47b',scene,false);
+box(1.25,.12,.84,-15.95,25,-41.93,'#c5f576',scene,false);
+box(.18,.18,.08,15.65,34.68,-41.52,material('#c5f576',{emissive:'#c5f576',emissiveIntensity:1.2}),scene,false);
+const filmPeaks=Array.from({length:30},(_,i)=>({x:i*38-12,h:72+((i*37)%91),w:70+((i*19)%63)}));
+function filmRect(ctx,x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));}
+function filmTree(ctx,x,base,size){const trunk=size*.19,leaf=size*.32;filmRect(ctx,x-trunk/2,base-size*.72,trunk,size*.73,'#744d3a');filmRect(ctx,x-size*.44,base-size,leaf*2,leaf*1.6,'#326e47');filmRect(ctx,x-size*.62,base-size*.84,leaf,leaf,'#3e8550');filmRect(ctx,x+size*.18,base-size*.82,leaf,leaf,'#2d6341');filmRect(ctx,x-size*.2,base-size*.96,leaf,leaf*.7,'#4d9655');}
+function filmPerson(ctx,x,base,phase,creeper=false){
+  const step=Math.sin(phase)*8,arm=Math.cos(phase)*8;
+  if(creeper){filmRect(ctx,x-24,base-78,48,59,'#3e924c');filmRect(ctx,x-21,base-93,42,27,'#58ad5d');filmRect(ctx,x-24,base-39,14,39,'#327b45');filmRect(ctx,x+10,base-39,14,39,'#327b45');filmRect(ctx,x-16,base-79,8,8,'#17291f');filmRect(ctx,x+8,base-79,8,8,'#17291f');filmRect(ctx,x-6,base-68,12,16,'#17291f');filmRect(ctx,x-13,base-56,9,10,'#17291f');filmRect(ctx,x+4,base-56,9,10,'#17291f');return;}
+  filmRect(ctx,x-24,base-126,48,48,'#c89263');filmRect(ctx,x-24,base-126,48,15,'#6d4c37');filmRect(ctx,x-16,base-102,8,8,'#202c29');filmRect(ctx,x+8,base-102,8,8,'#202c29');filmRect(ctx,x-7,base-84,14,5,'#80513b');
+  filmRect(ctx,x-27,base-78,54,56,'#3979a8');filmRect(ctx,x-38,base-73+arm,13,45,'#c89263');filmRect(ctx,x+25,base-73-arm,13,45,'#c89263');
+  filmRect(ctx,x-23,base-22,20,22+step,'#354982');filmRect(ctx,x+3,base-22,20,22-step,'#354982');filmRect(ctx,x-26,base-5+step,26,7,'#333c49');filmRect(ctx,x+1,base-5-step,26,7,'#333c49');
+}
+function drawSkyFilm(time){
+  const ctx=filmCtx,w=filmCanvas.width,h=filmCanvas.height;
+  const sky=ctx.createLinearGradient(0,0,0,330);sky.addColorStop(0,'#202d55');sky.addColorStop(.62,'#7775a1');sky.addColorStop(1,'#f0ad76');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  const sunX=690+Math.sin(time*.09)*48;filmRect(ctx,sunX-34,110,68,68,'#ffe19a');filmRect(ctx,sunX-47,124,13,40,'#ffe19a');filmRect(ctx,sunX+34,124,13,40,'#ffe19a');
+  const cloudOffset=(time*13)%1150;
+  for(let i=0;i<5;i++){const x=((i*236-cloudOffset+1200)%1200)-180,y=75+(i%3)*47;filmRect(ctx,x,y,105,22,'#c0c8df');filmRect(ctx,x+18,y-16,55,18,'#d6d7e3');filmRect(ctx,x+83,y+8,39,14,'#b5bfd8');}
+  for(const peak of filmPeaks){const x=peak.x-(time*5%38),top=285-peak.h;filmRect(ctx,x,top,peak.w,peak.h+95,'#554c71');filmRect(ctx,x+12,top+19,peak.w*.25,peak.h,'#696083');filmRect(ctx,x-9,top+peak.h*.35,peak.w+19,15,'#655a78');}
+  const farGrass=328;filmRect(ctx,0,farGrass,w,h-farGrass,'#704b43');
+  const offset=(time*22)%72;
+  for(let i=-1;i<15;i++){const x=i*72-offset;const ridge=293+Math.round((Math.sin(i*.71)+Math.sin(i*1.83)) * 11);filmRect(ctx,x,ridge,74,13,'#56824e');filmRect(ctx,x,ridge+13,74,32,'#79513c');filmRect(ctx,x+48,ridge+16,9,8,'#906247');filmRect(ctx,x+14,ridge+38,8,7,'#684638');}
+  for(let i=0;i<7;i++){const x=((i*177-time*9+1250)%1250)-100;filmTree(ctx,x,334,48+(i%3)*10);}
+  filmRect(ctx,0,334,w,206,'#60443a');
+  for(let row=0;row<5;row++)for(let col=-1;col<16;col++){
+    const x=col*64-(time*26%64),y=334+row*42;filmRect(ctx,x,y,64,4,row===0?'#6e9e50':'#78513c');
+    if((col+row*3)%4===0)filmRect(ctx,x+19,y+12,13,9,'#926448');
+  }
+  const heroX=450+Math.sin(time*.48)*76;filmPerson(ctx,heroX,426,time*7);filmPerson(ctx,heroX+147,426,time*3.3,true);
+  filmRect(ctx,0,0,w,37,'#101b2b');filmRect(ctx,0,503,w,37,'#101b2b');
+  filmRect(ctx,28,53,8,28,'#c5f576');ctx.fillStyle='#fff7df';ctx.font='900 35px Arial';ctx.textBaseline='top';ctx.shadowColor='#111';ctx.shadowBlur=7;ctx.fillText('MINECRAFT',52,48);ctx.shadowBlur=0;
+  filmRect(ctx,38,442,314,37,'#15251e');ctx.fillStyle='#d7edb3';ctx.font='700 17px Arial';ctx.fillText('WYPRAWA DO ŚWIATA BLOKÓW',52,451);
+  filmRect(ctx,732,442,190,37,'#15251e');filmRect(ctx,748,455,10,10,'#c5f576');ctx.fillStyle='#d7edb3';ctx.font='700 16px Arial';ctx.fillText('ODTWARZANIE',768,451);
+  ctx.fillStyle='rgba(8,16,23,.22)';for(let y=39;y<503;y+=5)ctx.fillRect(0,y,w,1);
+}
+let skyFilmTime=0,skyFilmFrame=0;
+function updateSkyFilm(dt){skyFilmTime+=dt;if(skyFilmTime-skyFilmFrame<(nativeTouch?1/12:1/18))return;skyFilmFrame=skyFilmTime;drawSkyFilm(skyFilmTime);filmTexture.needsUpdate=true;}
+
 function makeMap(){
   box(180,.5,180,0,-.36,0,'#a6a18a',scene,false);
   const floor=box(MAP.width,.15,MAP.depth,0,-.08,0,'#b5b49a',scene,false);floor.receiveShadow=true;
@@ -575,7 +620,7 @@ function updateEffects(dt){
 }
 
 function animate(){
-  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);frame++;
+  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);frame++;updateSkyFilm(dt);
   if(state==='menu'){
     menuTime+=dt;const angle=.62+Math.sin(menuTime*.045)*.05;camera.position.set(Math.cos(angle)*43,23,Math.sin(angle)*43);camera.lookAt(2,1,0);camera.fov=58;camera.updateProjectionMatrix();
   }else if(state==='playing'){
