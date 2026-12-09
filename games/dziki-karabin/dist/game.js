@@ -115,6 +115,101 @@ function makeMap(){
 }
 makeMap();
 
+// A small animated voxel duel keeps the distant sky alive without joining the match logic.
+const skyBattle={time:0};
+const skyCubeGeometry=new THREE.BoxGeometry(1,1,1);
+function skyCube(parent,w,h,d,x,y,z,color,extra={}){
+  const mat=color?.isMaterial?color:material(color,extra);
+  const mesh=new THREE.Mesh(skyCubeGeometry,mat);
+  mesh.scale.set(w,h,d);mesh.position.set(x,y,z);mesh.castShadow=false;mesh.receiveShadow=false;parent.add(mesh);return mesh;
+}
+function skyRod(parent,a,b,width,color){
+  const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),direction=end.clone().sub(start),mesh=new THREE.Mesh(skyCubeGeometry,material(color));
+  mesh.position.copy(start).add(end).multiplyScalar(.5);mesh.scale.set(width,direction.length(),width);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
+  mesh.castShadow=false;mesh.receiveShadow=false;parent.add(mesh);return mesh;
+}
+function skyCone(parent,radius,height,x,y,z,color,rotationX=0){
+  const mesh=new THREE.Mesh(new THREE.ConeGeometry(radius,height,4),material(color));mesh.position.set(x,y,z);mesh.rotation.x=rotationX;mesh.castShadow=false;mesh.receiveShadow=false;parent.add(mesh);return mesh;
+}
+function makeSkySteve(){
+  const root=new THREE.Group(),torso=new THREE.Group();root.add(torso);
+  skyCube(torso,.76,.82,.46,0,1.08,0,'#20a9a0');
+  skyCube(torso,.12,.68,.5,-.31,1.12,.02,'#15736f');skyCube(torso,.12,.68,.5,.31,1.12,.02,'#15736f');
+  skyCube(torso,.78,.13,.49,0,.68,0,'#725134');skyCube(torso,.15,.15,.51,0,.68,.03,'#c7a34c');
+  const head=new THREE.Group();head.position.y=1.81;torso.add(head);
+  skyCube(head,.68,.66,.64,0,0,0,'#c99469');skyCube(head,.7,.18,.68,0,.25,-.015,'#49301f');
+  skyCube(head,.12,.33,.67,-.29,.05,-.01,'#49301f');skyCube(head,.12,.24,.67,.29,.11,-.01,'#49301f');
+  for(const x of [-.17,.17]){skyCube(head,.13,.08,.035,x,.03,.333,'#f3efe1');skyCube(head,.055,.08,.025,x,.03,.355,'#4777c4');}
+  skyCube(head,.15,.1,.035,0,-.09,.337,'#9d6047');skyCube(head,.21,.055,.035,0,-.2,.335,'#704534');
+  const legs=[];
+  for(const x of [-.2,.2]){const leg=new THREE.Group();leg.position.set(x,.67,0);root.add(leg);skyCube(leg,.34,.64,.36,0,-.31,0,'#2450a4');skyCube(leg,.36,.19,.42,0,-.64,.045,'#322c28');legs.push(leg);}
+  const arms=[];
+  for(const x of [-.49,.49]){const arm=new THREE.Group();arm.position.set(x,1.43,0);root.add(arm);skyCube(arm,.31,.55,.34,0,-.27,0,'#168c86');skyCube(arm,.29,.22,.31,0,-.64,.035,'#c99469');arms.push(arm);}
+  const sword=new THREE.Group();sword.position.set(0,-.73,.16);arms[1].add(sword);
+  skyCube(sword,.14,.28,.14,0,-.05,0,'#6b4931');skyCube(sword,.35,.09,.18,0,.12,0,'#d6c581');
+  skyCube(sword,.23,.75,.12,0,.53,0,'#61e4ed');skyCube(sword,.12,.64,.15,0,.53,.045,'#b4fbf1');skyCube(sword,.12,.12,.17,0,.94,0,'#eafcf2');
+  root.position.x=-3.15;root.rotation.y=Math.PI/2;root.scale.setScalar(1.15);
+  return {root,torso,head,legs,arms};
+}
+function makeDragonWing(side,parent){
+  const wing=new THREE.Group();wing.position.set(side*.68,1.17,-.08);parent.add(wing);
+  const p=[[0,0,0],[side*2.1,1.45,0],[side*4.05,1.72,-.18],[side*4.4,.38,-.62],[side*3.45,-.68,-1.18],[side*1.55,-.45,-1.55],[side*.72,.12,-.82]];
+  const vertices=[];for(let i=1;i<p.length-1;i++)vertices.push(...p[0],...p[i],...p[i+1]);
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.computeVertexNormals();
+  const web=new THREE.Mesh(geometry,material('#65394e',{side:THREE.DoubleSide,roughness:.95,transparent:true,opacity:.91}));web.castShadow=false;web.receiveShadow=false;wing.add(web);
+  for(const [from,to,width]of [[0,1,.16],[1,2,.13],[2,3,.13],[3,4,.12],[4,5,.1],[5,6,.11],[1,6,.09],[0,4,.12]])skyRod(wing,p[from],p[to],width,'#311f35');
+  return wing;
+}
+function makeSkyDragon(){
+  const root=new THREE.Group(),body=new THREE.Group();root.add(body);
+  skyCube(body,1.55,.94,2.15,0,.82,-.05,'#382742');skyCube(body,1.12,.3,1.42,0,.36,.13,'#854661');
+  for(let i=0;i<5;i++)skyCone(body,.23,.45,0,1.42,-.68+i*.42,'#201d30');
+  const wings=[makeDragonWing(-1,body),makeDragonWing(1,body)];
+  const legs=[];
+  for(const x of [-.59,.59]){const leg=new THREE.Group();leg.position.set(x,.56,-.28);body.add(leg);skyCube(leg,.27,.58,.32,0,-.15,0,'#382742');skyCube(leg,.43,.18,.4,0,-.42,.1,'#211d2c');for(let c=-1;c<=1;c++)skyCone(leg,.075,.23,x===0?c*.12:c*.12,-.47,.31,'#d3c7bf',Math.PI/2);legs.push(leg);}
+  const tail=new THREE.Group();tail.position.set(0,.83,-1.02);body.add(tail);
+  skyCube(tail,.72,.58,.94,0,0,-.42,'#382742');skyCube(tail,.5,.42,.92,0,-.06,-1.18,'#49304b');skyCube(tail,.27,.28,.85,0,-.11,-1.92,'#5c3752');skyCone(tail,.28,.75,0,-.08,-2.55,'#30213a',-Math.PI/2);
+  const neck=new THREE.Group();neck.position.set(0,1.07,.79);body.add(neck);
+  skyCube(neck,.78,.67,1.12,0,.15,.46,'#382742');skyCube(neck,.66,.25,.79,0,-.17,.72,'#854661');
+  const head=new THREE.Group();head.position.set(0,.34,1.15);neck.add(head);
+  skyCube(head,1.18,.79,.9,0,.06,.08,'#382742');skyCube(head,.94,.35,.72,0,-.2,.69,'#49304b');skyCube(head,.76,.18,.76,0,-.39,.62,'#a74e69');
+  for(const x of [-.59,.59]){
+    const eye=skyCube(head,.13,.16,.1,x,.17,.38,'#aaf7ed',{emissive:'#61e3d7',emissiveIntensity:2.1});
+    skyCube(head,.12,.11,.11,x,.42,-.05,'#211d2c');skyCube(head,.075,.1,.14,x,.05,.83,'#2b2035');
+    eye.material.side=THREE.DoubleSide;
+  }
+  for(const x of [-.29,.29])skyCube(head,.1,.065,.08,x,-.24,1.04,'#1c1c2a');
+  root.position.x=3.15;root.rotation.y=-Math.PI/2;root.scale.setScalar(1.38);
+  return {root,body,wings,tail,neck,head,legs};
+}
+function makeSkyClouds(parent){
+  const cloudMat=material('#e7f0e8',{transparent:true,opacity:.72,roughness:1});
+  for(const [x,y,z,s]of [[-5.3,2.15,-3.8,1],[5.2,2.65,-4.2,.88],[-6.3,.55,-2.7,.72],[6.5,.85,-2.9,.7]]){
+    const cloud=new THREE.Group();cloud.position.set(x,y,z);parent.add(cloud);
+    skyCube(cloud,2.4*s,.75*s,1.15*s,0,0,0,cloudMat);skyCube(cloud,1.55*s,.9*s,1.25*s,-.68*s,.35*s,.02,cloudMat);skyCube(cloud,1.7*s,.72*s,1.1*s,.66*s,.28*s,-.04,cloudMat);
+  }
+}
+const skyFlight=new THREE.Group();skyFlight.position.set(8,19,-10);scene.add(skyFlight);
+const skyBackdrop=new THREE.Group();skyBackdrop.position.z=-2.4;skyFlight.add(skyBackdrop);makeSkyClouds(skyBackdrop);
+const skySteve=makeSkySteve(),skyDragon=makeSkyDragon();skyFlight.add(skySteve.root,skyDragon.root);
+const skyImpact=new THREE.Group();skyImpact.position.set(-.1,2.25,.48);skyFlight.add(skyImpact);
+const sparkMaterial=material('#e9f79e',{emissive:'#e4bc43',emissiveIntensity:2.6});
+for(const [x,y,z,s]of [[0,0,0,.27],[-.48,.2,.05,.17],[.44,-.05,-.08,.18],[.12,.47,-.1,.14],[-.17,-.44,.12,.13]])skyCube(skyImpact,s,s,s,x,y,z,sparkMaterial);
+const slashMaterial=material('#bdf7dc',{emissive:'#4fdfd5',emissiveIntensity:2.1,transparent:true,opacity:.9});
+const slash=new THREE.Mesh(new THREE.TorusGeometry(.58,.055,6,20,Math.PI*1.35),slashMaterial);slash.position.set(.08,.04,-.12);slash.rotation.y=Math.PI/2;slash.castShadow=false;skyImpact.add(slash);
+function updateSkyBattle(dt){
+  skyBattle.time+=dt;const t=skyBattle.time,cycle=t%2.8,swing=cycle<1.18?Math.sin(cycle/1.18*Math.PI):0;
+  skyFlight.position.set(8+Math.sin(t*.19)*1.2,19+Math.sin(t*.8)*.42,-10+Math.cos(t*.16)*1.1);skyFlight.rotation.y=-.42+Math.sin(t*.17)*.1;
+  skySteve.torso.rotation.z=-.035-Math.sin(t*2.1)*.045;skySteve.head.rotation.y=Math.sin(t*1.4)*.08;
+  skySteve.legs[0].rotation.x=Math.sin(t*3.8)*.24;skySteve.legs[1].rotation.x=-Math.sin(t*3.8)*.24;
+  skySteve.arms[0].rotation.z=.15+Math.sin(t*1.8)*.12;skySteve.arms[1].rotation.x=-.85+swing*1.25;skySteve.arms[1].rotation.z=-.42-swing*.72;
+  skyDragon.wings[0].rotation.z=-(.48+Math.sin(t*5.1)*.62);skyDragon.wings[1].rotation.z=.48+Math.sin(t*5.1)*.62;
+  skyDragon.tail.rotation.y=Math.sin(t*2.8)*.27;skyDragon.tail.rotation.x=Math.sin(t*2.2)*.08;
+  skyDragon.neck.rotation.x=-.05+Math.sin(t*2.15+.5)*.13+swing*.11;skyDragon.head.rotation.y=Math.sin(t*1.7)*.11;
+  skyDragon.legs[0].rotation.x=Math.sin(t*3.1)*.12;skyDragon.legs[1].rotation.x=-Math.sin(t*3.1)*.12;
+  skyImpact.visible=cycle>1.02&&cycle<1.28;skyImpact.rotation.x=Math.sin(t*7)*.14;skyImpact.scale.setScalar(.85+Math.sin(t*16)*.18);
+}
+
 const chests=[];
 for(const p of CHEST_POSITIONS){
   const group=new THREE.Group();group.position.set(p.x,0,p.z);scene.add(group);
@@ -575,9 +670,9 @@ function updateEffects(dt){
 }
 
 function animate(){
-  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);frame++;
+  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);frame++;updateSkyBattle(dt);
   if(state==='menu'){
-    menuTime+=dt;const angle=.62+Math.sin(menuTime*.045)*.05;camera.position.set(Math.cos(angle)*43,23,Math.sin(angle)*43);camera.lookAt(2,1,0);camera.fov=58;camera.updateProjectionMatrix();
+    menuTime+=dt;const angle=.62+Math.sin(menuTime*.045)*.05;camera.position.set(Math.cos(angle)*43,23,Math.sin(angle)*43);camera.lookAt(2,4,0);camera.fov=58;camera.updateProjectionMatrix();
   }else if(state==='playing'){
     roundElapsed+=dt;nextShot=Math.max(0,nextShot-dt);
     if(reloading>0){reloading-=dt;if(reloading<=0){const result=reloadAmmo(ammo,reserve,selectedWeapon.mag);ammo=result.ammo;reserve=result.reserve;sound('reload');lastHud='';}}
