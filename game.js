@@ -11,6 +11,7 @@
   const courtBackground = document.createElement('canvas');
   const backgroundCtx = courtBackground.getContext('2d');
   const SERVE_SPEED = 420, MAX_SPEED = 1150, PADDLE_ACCELERATION = 1.075;
+  const TARGET_SCORE = 5, LIVES_PER_POINT = 3;
   const KEYBOARD_SPEED = 560, POINTER_SPEED = 1275, COMPUTER_SPEED = 450;
   const MIN_BALL_SCALE = .2, MAX_BALL_SCALE = 5, BALL_SIZE_CHANGE = 1.5;
   const obstacles = [];
@@ -31,7 +32,7 @@
     const red = clamp((Math.hypot(ball.vx, ball.vy)-SERVE_SPEED)/(MAX_SPEED-SERVE_SPEED),0,1);
     return `hsl(${51*(1-red)} 100% 50%)`;
   }
-  const state = { mode: 'ready', twoPlayer: false, targetScore: 10, cpu: 0, human: 0, left: (H-PH)/2, right: (H-PH)/2,
+  const state = { mode: 'ready', twoPlayer: false, cpu: 0, human: 0, lives: { cpu: LIVES_PER_POINT, human: LIVES_PER_POINT }, left: (H-PH)/2, right: (H-PH)/2,
     balls: [makeBall(W/2+90,H/2,0,0)], splitUsed: false, paddleEffects: { left: null, right: null },
     barriers: { left: false, right: false }, barrierAge: { left: null, right: null },
     delay: 0, aiTimer: 0, aiTarget: H/2, rally: 0, time: 0 };
@@ -141,7 +142,30 @@
     $('cpu-score').textContent = state.cpu; $('human-score').textContent = state.human;
     $('announcement').textContent = `${leftName()} ${state.cpu}, ${rightName()} ${state.human}.`;
   }
-  function targetScoreText() { return `${state.targetScore} ${state.targetScore===1 ? 'punktu' : 'punktów'}`; }
+  function updateLives() {
+    for (const side of ['cpu', 'human']) {
+      const display = $(`${side}-lives`), remaining = state.lives[side];
+      [...display.children].forEach((life, index) => life.classList.toggle('lost', index >= remaining));
+      const noun = remaining === 1 ? 'życie' : remaining === 0 ? 'żyć' : 'życia';
+      display.setAttribute('aria-label', `${side === 'cpu' ? leftName() : rightName()}: pozostało ${remaining} ${noun}`);
+    }
+  }
+  function targetScoreText() { return `${TARGET_SCORE} punktów`; }
+  function sideName(side) { return side === 'cpu' ? leftName() : rightName(); }
+  function loseLife(side) {
+    state.lives[side]--;
+    updateLives();
+    if (state.lives[side] > 0) {
+      const remaining = state.lives[side];
+      const message = `${sideName(side)} traci życie. Zostało ${remaining} ${remaining === 1 ? 'życie' : 'życia'}.`;
+      $('status').textContent = message;
+      $('announcement').textContent = message;
+      return false;
+    }
+
+    point(side === 'cpu' ? 'human' : 'cpu');
+    return true;
+  }
   function serve(direction) {
     const angle = Math.random()*.7-.35;
     // Keep serves clear of the center obstacle field.
@@ -221,11 +245,7 @@
     }
   }
   function start() {
-    const selectedTarget = $('target-score').valueAsNumber;
-    state.targetScore = Number.isFinite(selectedTarget) ? clamp(Math.round(selectedTarget),1,99) : 10;
-    $('target-score').value = state.targetScore;
-    $('target-score-unit').textContent = state.targetScore===1 ? 'punktu' : 'punktów';
-    state.cpu = state.human = 0; state.left = state.right = (H-PH)/2;
+    state.cpu = state.human = 0; state.lives.cpu = state.lives.human = LIVES_PER_POINT; updateLives(); state.left = state.right = (H-PH)/2;
     state.barriers.left = state.barriers.right = false;
     state.barrierAge.left = state.barrierAge.right = null;
     state.mode = 'playing'; syncCourtCursor(); state.aiTimer = 0; resetControls();
@@ -261,7 +281,7 @@
       const name=obstacleNames[obstacle.kind];
       $('announcement').textContent += ` Nowa przeszkoda: ${name}.`;
     }
-    if (state[who] >= state.targetScore) {
+    if (state[who] >= TARGET_SCORE) {
       state.mode = 'ended'; syncCourtCursor(); $('pause').disabled = true; $('round-message').textContent = '';
       resetControls();
       const humanWon = who === 'human';
@@ -271,6 +291,9 @@
       $('status').textContent = `${winner} — zwycięstwo! Mecz do ${targetScoreText()}.`;
       $('announcement').textContent += ` ${title}`;
       $('play').focus({preventScroll:true});
+    } else {
+      state.lives.cpu = state.lives.human = LIVES_PER_POINT;
+      updateLives();
     }
   }
   function bounce(b, paddleY, direction) {
@@ -619,20 +642,26 @@
         for(const obstacle of obstacles) hitObstacle(b,obstacle);
         radius=ballRadius(b);
         if(b.x-radius<=0 || b.x+radius>=W){
-          const who=b.x-radius<=0 ? 'human' : 'cpu';
+          const missed=b.x-radius<=0 ? 'cpu' : 'human';
+          const serveDirection=missed==='human' ? 1 : -1;
           if (b.blackBallTime>0) {
             b.blackBallTime=0;
             ejectAbsorbedObstacles(b);
           }
           state.balls=state.balls.filter(active=>active!==b);
-          point(who);
-          if(state.mode==='ended') return;
-          if(state.balls.length===0){
-            $('round-message').textContent=`${who==='human' ? rightName() : leftName()} +1`;
-            $('status').textContent=`Gramy! Mecz do ${targetScoreText()}`;
-            serve(who==='human' ? 1 : -1);return;
+          if (loseLife(missed)) {
+            if(state.mode==='ended') return;
+            const scorer=missed==='human' ? 'cpu' : 'human';
+            $('round-message').textContent=`${sideName(scorer)} +1 — ${sideName(missed)} traci 3 życia`;
+            $('status').textContent=`Punkt dla ${sideName(scorer)} po utracie trzech żyć przez ${sideName(missed)}. Mecz do ${targetScoreText()}.`;
+            state.balls.length=0;
+            serve(scorer==='human' ? 1 : -1);
+            return;
           }
-          $('status').textContent='Punkt! Druga piłka nadal w grze';
+          $('round-message').textContent=`${sideName(missed)} traci życie`;
+          if(state.balls.length===0){
+            serve(serveDirection);return;
+          }
         }
       }
     }
@@ -776,9 +805,6 @@
   document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
   updateFullscreenButton();
   $('play').addEventListener('click',()=>state.mode==='paused' ? pause() : start());
-  $('target-score').addEventListener('input',()=>{
-    $('target-score-unit').textContent = $('target-score').valueAsNumber===1 ? 'punktu' : 'punktów';
-  });
   $('mode-solo').addEventListener('click',()=>setMode(false));
   $('mode-duo').addEventListener('click',()=>setMode(true));
   $('restart').addEventListener('click',start); $('pause').addEventListener('click',pause);
