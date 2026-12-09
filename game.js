@@ -643,6 +643,75 @@
   function rounded(x,y,w,h,r,color) {
     ctx.fillStyle=color; ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
   }
+  function drawVoxelTexture() {
+    const blockSize=40, pixelSize=8;
+    backgroundCtx.save();
+    for(let row=0;row<Math.ceil(H/blockSize);row++) for(let column=0;column<Math.ceil(W/blockSize);column++) {
+      const x=column*blockSize, y=row*blockSize;
+      const variant=(column*73+row*37+column*row*11)%17;
+      if(variant%4===0) {
+        backgroundCtx.fillStyle='#241a7718';
+        backgroundCtx.fillRect(x+1,y+1,blockSize-2,blockSize-2);
+        backgroundCtx.fillStyle='#c1adff18';
+        backgroundCtx.fillRect(x+1,y+1,blockSize-2,2);
+        backgroundCtx.fillStyle='#21186618';
+        backgroundCtx.fillRect(x+1,y+blockSize-4,blockSize-2,3);
+      } else if(variant%5===0) {
+        backgroundCtx.fillStyle='#9d84f018';
+        backgroundCtx.fillRect(x+2,y+2,blockSize-4,blockSize-4);
+      }
+      for(let pixelY=0;pixelY<blockSize;pixelY+=pixelSize) for(let pixelX=0;pixelX<blockSize;pixelX+=pixelSize) {
+        const noise=(column*19+row*29+pixelX*7+pixelY*13+column*row)%23;
+        if(noise===0 || noise===7) {
+          backgroundCtx.fillStyle=noise===0 ? '#c7b5ff16' : '#2d207b18';
+          backgroundCtx.fillRect(x+pixelX+2,y+pixelY+2,pixelSize-3,pixelSize-3);
+        }
+      }
+    }
+    backgroundCtx.restore();
+  }
+  function drawVoxelGolem() {
+    backgroundCtx.save();
+    backgroundCtx.globalAlpha=.2;
+    backgroundCtx.translate(W/2,H/2+2);
+    backgroundCtx.fillStyle='#3b2f8060';
+    backgroundCtx.fillRect(-49,61,98,9);
+    // Long arms and legs sit behind the broad stone torso.
+    backgroundCtx.fillStyle='#aeb9bd';
+    backgroundCtx.fillRect(-49,-27,19,81);
+    backgroundCtx.fillRect(30,-27,19,81);
+    backgroundCtx.fillRect(-30,34,23,39);
+    backgroundCtx.fillRect(7,34,23,39);
+    backgroundCtx.fillStyle='#74878b';
+    backgroundCtx.fillRect(-49,-27,5,81);
+    backgroundCtx.fillRect(44,-27,5,81);
+    backgroundCtx.fillRect(-30,66,23,7);
+    backgroundCtx.fillRect(7,66,23,7);
+    // Square shoulders and head create the familiar block-built silhouette.
+    backgroundCtx.fillStyle='#c5ceca';
+    backgroundCtx.fillRect(-39,-35,78,23);
+    backgroundCtx.fillRect(-29,-18,58,67);
+    backgroundCtx.fillRect(-22,-68,44,37);
+    backgroundCtx.fillStyle='#8b9b9b';
+    backgroundCtx.fillRect(22,-68,8,37);
+    backgroundCtx.fillRect(22,-18,7,67);
+    backgroundCtx.fillRect(-29,40,58,9);
+    // Face, nose and stepped green vines are kept muted beneath the play field.
+    backgroundCtx.fillStyle='#514449';
+    backgroundCtx.fillRect(-14,-55,8,5);
+    backgroundCtx.fillRect(6,-55,8,5);
+    backgroundCtx.fillRect(-4,-51,8,13);
+    backgroundCtx.fillStyle='#a95e56';
+    backgroundCtx.fillRect(-11,-47,5,3);
+    backgroundCtx.fillRect(6,-47,5,3);
+    backgroundCtx.fillStyle='#63865a';
+    backgroundCtx.fillRect(-20,-13,6,16);
+    backgroundCtx.fillRect(-14,0,6,15);
+    backgroundCtx.fillRect(8,9,6,15);
+    backgroundCtx.fillRect(14,20,6,15);
+    backgroundCtx.fillRect(-5,17,7,6);
+    backgroundCtx.restore();
+  }
   function drawCourtBackground() {
     courtBackground.width=canvas.width; courtBackground.height=canvas.height;
     backgroundCtx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
@@ -650,6 +719,8 @@
     const shade=backgroundCtx.createLinearGradient(0,0,W,H);
     shade.addColorStop(0,'#8b65e040'); shade.addColorStop(1,'#3422a440');
     backgroundCtx.fillStyle=shade; backgroundCtx.fillRect(0,0,W,H);
+    drawVoxelTexture();
+    drawVoxelGolem();
     backgroundCtx.strokeStyle='#c9b6ff12'; backgroundCtx.lineWidth=1;
     backgroundCtx.beginPath();
     for(let x=0;x<W;x+=40){backgroundCtx.moveTo(x,0);backgroundCtx.lineTo(x,H);}
