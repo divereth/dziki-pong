@@ -10,6 +10,9 @@
   const BARRIER_APPEAR_DURATION = .45;
   const courtBackground = document.createElement('canvas');
   const backgroundCtx = courtBackground.getContext('2d');
+  const minecraftGround = document.createElement('canvas');
+  const minecraftGroundCtx = minecraftGround.getContext('2d');
+  minecraftGround.width = 500; minecraftGround.height = 255;
   const SERVE_SPEED = 420, MAX_SPEED = 1150, PADDLE_ACCELERATION = 1.075;
   const KEYBOARD_SPEED = 560, POINTER_SPEED = 1275, COMPUTER_SPEED = 450;
   const MIN_BALL_SCALE = .2, MAX_BALL_SCALE = 5, BALL_SIZE_CHANGE = 1.5;
@@ -643,12 +646,39 @@
   function rounded(x,y,w,h,r,color) {
     ctx.fillStyle=color; ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
   }
+  function hashNoise(x,y) {
+    let value = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0;
+    value = Math.imul(value ^ value >>> 13, 1274126177);
+    return ((value ^ value >>> 16) >>> 0) / 4294967295;
+  }
+  function drawMinecraftGround() {
+    const width = minecraftGround.width, height = minecraftGround.height;
+    const image = minecraftGroundCtx.createImageData(width,height);
+    const grass = [[64,111,65],[72,124,69],[84,135,74],[91,145,79],[55,99,59],[104,143,77]];
+    for(let y=0;y<height;y++) for(let x=0;x<width;x++) {
+      const blockX=Math.floor(x/32), blockY=Math.floor(y/32);
+      const localX=x%32, localY=y%32;
+      const blockTone=hashNoise(blockX+41,blockY+89);
+      const patch=hashNoise(Math.floor(x/3)+blockX*17,Math.floor(y/3)+blockY*29);
+      const fleck=hashNoise(x+113,y+271);
+      let color=grass[patch<.33 ? 0 : patch<.56 ? 1 : patch<.75 ? 2 : patch<.85 ? 3 : patch<.97 ? 4 : 5];
+      if(fleck>.992) color=[123,104,69];
+      else if(blockTone<.16 && patch>.68) color=[color[0]+5,color[1]+2,color[2]-2];
+      if(localX===0 || localY===0) color=[Math.min(255,color[0]+7),Math.min(255,color[1]+8),Math.min(255,color[2]+5)];
+      else if(localX===31 || localY===31) color=[Math.max(0,color[0]-7),Math.max(0,color[1]-8),Math.max(0,color[2]-5)];
+      const offset=(y*width+x)*4;
+      image.data[offset]=color[0]; image.data[offset+1]=color[1]; image.data[offset+2]=color[2]; image.data[offset+3]=255;
+    }
+    minecraftGroundCtx.putImageData(image,0,0);
+  }
   function drawCourtBackground() {
     courtBackground.width=canvas.width; courtBackground.height=canvas.height;
     backgroundCtx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
-    backgroundCtx.fillStyle='#6250cb'; backgroundCtx.fillRect(0,0,W,H);
+    backgroundCtx.imageSmoothingEnabled=false;
+    backgroundCtx.drawImage(minecraftGround,0,0,W,H);
+    backgroundCtx.fillStyle='#392d8b20'; backgroundCtx.fillRect(0,0,W,H);
     const shade=backgroundCtx.createLinearGradient(0,0,W,H);
-    shade.addColorStop(0,'#8b65e040'); shade.addColorStop(1,'#3422a440');
+    shade.addColorStop(0,'#8b65e018'); shade.addColorStop(1,'#3422a438');
     backgroundCtx.fillStyle=shade; backgroundCtx.fillRect(0,0,W,H);
     backgroundCtx.strokeStyle='#c9b6ff12'; backgroundCtx.lineWidth=1;
     backgroundCtx.beginPath();
@@ -862,6 +892,7 @@
   courtFrame.addEventListener('lostpointercapture',endPointer);
   window.addEventListener('blur',()=>{if(state.mode==='playing')pause();else resetControls();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden && state.mode==='playing')pause();});
+  drawMinecraftGround();
   new ResizeObserver(resize).observe(courtFrame);
   new ResizeObserver(syncScorebarSize).observe(shell);
   syncScorebarSize(); resize(); requestAnimationFrame(frame);
