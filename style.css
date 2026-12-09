@@ -54,6 +54,9 @@ html:fullscreen .game,html:-webkit-full-screen .game{border-radius:0;box-shadow:
   .primary{padding:7px 14px;font-size:13px}
 }
 
+/* A slight end-on tilt gives the court a raised table-top view. */
+.court{transform:perspective(1500px) rotateX(8deg);transform-origin:50% 50%;box-shadow:0 12px 0 #2a1741,0 22px 28px #24143955;border-radius:12px}
+
 /* Keep match controls alongside the centered score. */
 .scorebar{position:relative}
 .player:not(.right){justify-content:flex-end;padding-left:225px}

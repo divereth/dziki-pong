@@ -646,22 +646,37 @@
   function drawCourtBackground() {
     courtBackground.width=canvas.width; courtBackground.height=canvas.height;
     backgroundCtx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
-    backgroundCtx.fillStyle='#6250cb'; backgroundCtx.fillRect(0,0,W,H);
-    const shade=backgroundCtx.createLinearGradient(0,0,W,H);
-    shade.addColorStop(0,'#8b65e040'); shade.addColorStop(1,'#3422a440');
-    backgroundCtx.fillStyle=shade; backgroundCtx.fillRect(0,0,W,H);
-    backgroundCtx.strokeStyle='#c9b6ff12'; backgroundCtx.lineWidth=1;
-    backgroundCtx.beginPath();
-    for(let x=0;x<W;x+=40){backgroundCtx.moveTo(x,0);backgroundCtx.lineTo(x,H);}
-    for(let y=15;y<H;y+=40){backgroundCtx.moveTo(0,y);backgroundCtx.lineTo(W,y);}
+    backgroundCtx.fillStyle='#24172f'; backgroundCtx.fillRect(0,0,W,H);
+    backgroundCtx.beginPath(); backgroundCtx.roundRect(5,5,W-10,H-10,20);
+    const table=backgroundCtx.createLinearGradient(0,0,W,H);
+    table.addColorStop(0,'#b455c5'); table.addColorStop(.48,'#8045b8'); table.addColorStop(1,'#57308f');
+    backgroundCtx.fillStyle=table; backgroundCtx.fill();
+    backgroundCtx.strokeStyle='#f1d9ff55'; backgroundCtx.lineWidth=2;
     backgroundCtx.stroke();
-    backgroundCtx.strokeStyle='#d7c9ff55'; backgroundCtx.lineWidth=2;
-    backgroundCtx.setLineDash([10,13]); backgroundCtx.beginPath();
-    backgroundCtx.moveTo(W/2,0); backgroundCtx.lineTo(W/2,H); backgroundCtx.stroke();
-    backgroundCtx.setLineDash([]);
-    backgroundCtx.strokeStyle='#d7c9ff29'; backgroundCtx.beginPath();
-    backgroundCtx.arc(W/2,H/2,65,0,Math.PI*2); backgroundCtx.stroke();
-    backgroundCtx.fillStyle='#bcaaff'; backgroundCtx.fillRect(0,0,W,3); backgroundCtx.fillRect(0,H-3,W,3);
+    const sheen=backgroundCtx.createLinearGradient(0,0,0,H);
+    sheen.addColorStop(0,'#fff4ff22'); sheen.addColorStop(.45,'#fff4ff00'); sheen.addColorStop(1,'#160d2c30');
+    backgroundCtx.fillStyle=sheen; backgroundCtx.fill();
+    backgroundCtx.save();
+    backgroundCtx.beginPath(); backgroundCtx.roundRect(8,8,W-16,H-16,16); backgroundCtx.clip();
+    backgroundCtx.strokeStyle='#f4dcff10'; backgroundCtx.lineWidth=1;
+    backgroundCtx.beginPath();
+    for(let y=20;y<H;y+=28){backgroundCtx.moveTo(10,y);backgroundCtx.lineTo(W-10,y);}
+    backgroundCtx.stroke();
+    // A doubles guide and white edge lines make the play surface read as a ping-pong table.
+    backgroundCtx.strokeStyle='#fff5ff55'; backgroundCtx.lineWidth=2;
+    backgroundCtx.beginPath(); backgroundCtx.moveTo(12,H/2); backgroundCtx.lineTo(W-12,H/2); backgroundCtx.stroke();
+    backgroundCtx.strokeStyle='#fff8ffb5'; backgroundCtx.lineWidth=2;
+    backgroundCtx.strokeRect(9,9,W-18,H-18);
+    // The raised net sits across the middle of the table, between the two players.
+    backgroundCtx.fillStyle='#24172f66'; backgroundCtx.fillRect(W/2-6,10,12,H-20);
+    backgroundCtx.fillStyle='#f5e8ff'; backgroundCtx.fillRect(W/2-2,10,4,H-20);
+    backgroundCtx.strokeStyle='#fff9'; backgroundCtx.lineWidth=1;
+    backgroundCtx.beginPath();
+    for(let y=18;y<H-12;y+=12){backgroundCtx.moveTo(W/2-5,y);backgroundCtx.lineTo(W/2+5,y);}
+    backgroundCtx.stroke();
+    backgroundCtx.fillStyle='#f2d9ff';
+    backgroundCtx.fillRect(W/2-7,7,14,8); backgroundCtx.fillRect(W/2-7,H-15,14,8);
+    backgroundCtx.restore();
   }
   function obstaclePath(obstacle, offsetX=0, offsetY=0) {
     ctx.beginPath();
@@ -709,17 +724,26 @@
       if(height>10) rounded(x-1,top+5,2,height-10,1,highlight);
       ctx.restore();
     }
-    rounded(LX+4,state.left+5,PW,PH,PR,'#30236960');rounded(RX+4,state.right+5,PW,PH,PR,'#30236960');
-    rounded(LX,state.left,PW,PH,PR,leftColor);
-    rounded(RX,state.right,PW,PH,PR,rightColor);
-    rounded(LX+4,state.left+13,3,PH-26,2,leftHighlight);
-    rounded(RX+4,state.right+13,3,PH-26,2,rightHighlight);
+    // Racket faces keep the original hit area, with small handles pointing away from the net.
+    rounded(LX-8,state.left+PH*.42,13,16,6,'#302369');
+    rounded(RX+PW-5,state.right+PH*.42,13,16,6,'#302369');
+    rounded(LX-2,state.left+5,22,PH,11,'#30236960');rounded(RX-2,state.right+5,22,PH,11,'#30236960');
+    rounded(LX-5,state.left,22,PH,11,leftColor);
+    rounded(RX-5,state.right,22,PH,11,rightColor);
+    rounded(LX+1,state.left+13,3,PH-26,2,leftHighlight);
+    rounded(RX+1,state.right+13,3,PH-26,2,rightHighlight);
     for(const b of state.balls){
       if(b.capturedBy)continue;
       const color=b.blackBallTime>0 ? '#080711' : ballColor(b);
       const radius=ballRadius(b);
       if(state.delay<=0)b.trail.forEach((p,i)=>{ctx.globalAlpha=(1-i/b.trail.length)*.22;ctx.fillStyle=color;ctx.beginPath();ctx.arc(p.x,p.y,radius*(1-i/20),0,Math.PI*2);ctx.fill();});
-      ctx.globalAlpha=1;ctx.shadowColor=b.blackBallTime>0 ? '#a584ff' : color;ctx.shadowBlur=15;ctx.fillStyle=color;ctx.beginPath();ctx.arc(b.x,b.y,radius,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+      ctx.globalAlpha=1;
+      ctx.fillStyle='#24172f55';ctx.beginPath();ctx.ellipse(b.x+4,b.y+6,radius*1.1,radius*.65,0,0,Math.PI*2);ctx.fill();
+      ctx.shadowColor=b.blackBallTime>0 ? '#a584ff' : color;ctx.shadowBlur=15;
+      const ballPaint=ctx.createRadialGradient(b.x-radius*.35,b.y-radius*.4,radius*.08,b.x,b.y,radius*1.15);
+      ballPaint.addColorStop(0,b.blackBallTime>0 ? '#c3a1ff' : '#fff9e9');
+      ballPaint.addColorStop(.48,color);ballPaint.addColorStop(1,b.blackBallTime>0 ? '#080711' : '#e77c42');
+      ctx.fillStyle=ballPaint;ctx.beginPath();ctx.arc(b.x,b.y,radius,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
       if(b.blackBallTime>0){ctx.strokeStyle='#c3a1ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(b.x,b.y,radius+4,-Math.PI/2,-Math.PI/2+Math.PI*2*b.blackBallTime/BLACK_BALL_DURATION);ctx.stroke();}
       if(b.effect==='frozen'){ctx.strokeStyle='#a8f3ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(b.x,b.y,radius+3,0,Math.PI*2);ctx.stroke();}
       if(b.effect==='fireball'){ctx.strokeStyle='#ffb05c';ctx.lineWidth=2;ctx.beginPath();ctx.arc(b.x,b.y,radius+3,0,Math.PI*2);ctx.stroke();}
