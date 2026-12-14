@@ -93,11 +93,16 @@ export class RaceWorld{
     }).catch(error=>{this.ready=null;throw error;});return this.ready;
   }
   makeCar(id){
-    const root=new T.Group(),model=this.template.clone(true),paint=standard(CAR_COLORS[id]),wheels=[];
+    const root=new T.Group(),model=this.template.clone(true),paint=standard(CAR_COLORS[id]),wheels=[],upgrades={};
     this.tyreMaterial||=standard('#1c2422');this.glassMaterial||=new T.MeshStandardMaterial({color:'#294448',roughness:.3,metalness:.2});
+    this.rimMaterial||=new T.MeshStandardMaterial({color:'#d4b75f',metalness:.55,roughness:.35});
+    this.upgradeMaterial||=new T.MeshStandardMaterial({color:'#e6c861',metalness:.35,roughness:.38});
     paint.roughness=.42;paint.metalness=.15;
     model.traverse(o=>{
-      if(/^wheel(?:Back|Front)(?:Left|Right)$/.test(o.name))wheels.push(o);
+      if(/^wheel(?:Back|Front)(?:Left|Right)$/.test(o.name)){
+        wheels.push(o);
+        const accent=new T.Mesh(new T.TorusGeometry(.22,.023,6,16),this.rimMaterial);accent.rotation.y=Math.PI/2;accent.visible=false;o.add(accent);
+      }
       if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
         let body=false;for(let parent=o;parent&&parent!==model;parent=parent.parent)if(parent.name.toLowerCase().startsWith('body'))body=true;
         if(o.material.name==='carTire')o.material=this.tyreMaterial;
@@ -107,9 +112,15 @@ export class RaceWorld{
     });
     model.scale.setScalar(this.modelScale);model.position.set(-this.modelCenter.x*this.modelScale,-this.modelFloor*this.modelScale,-this.modelCenter.z*this.modelScale);root.add(model);
     const roofHeight=new T.Box3().setFromObject(model).max.y;
+    const spoiler=new T.Group();spoiler.visible=false;
+    for(const x of [-.55,.55]){const support=new T.Mesh(new T.BoxGeometry(.09,.28,.1),this.upgradeMaterial);support.position.set(x,.67,-1.66);spoiler.add(support);}
+    const wing=new T.Mesh(new T.BoxGeometry(1.72,.11,.36),this.upgradeMaterial);wing.position.set(0,.82,-1.66);spoiler.add(wing);root.add(spoiler);upgrades.engine=spoiler;
+    const stripes=new T.Group();stripes.visible=false;
+    for(const x of [-.14,.14]){const stripe=new T.Mesh(new T.BoxGeometry(.065,.025,1.3),this.upgradeMaterial);stripe.position.set(x,.57,.42);stripes.add(stripe);}root.add(stripes);upgrades.gearbox=stripes;
+    upgrades.tires={visible:false};wheels.forEach(wheel=>{const accent=wheel.children.at(-1);if(accent)accent.userData.tireAccent=true;});
     const number=label(String(id+1).padStart(2,'0'),.85,.75,'#20382f','#f5e9bb',160);number.position.set(0,roofHeight+.02,-.1);number.rotation.set(-Math.PI/2,0,Math.PI);root.add(number);
     if(id===0){const marker=new T.Mesh(new T.ConeGeometry(.28,.48,4),new T.MeshBasicMaterial({color:'#f3d66f'}));marker.rotation.x=Math.PI;marker.position.y=roofHeight+1.1;root.add(marker);root.userData.marker=marker;}
-    this.scene.add(root);this.cars.push({root,model,paint,wheels});
+    this.scene.add(root);this.cars.push({root,model,paint,wheels,upgrades});
   }
   activate(engine){this.active=true;this.previousShadowUpdate=this.renderer.shadowMap.autoUpdate;this.renderer.shadowMap.autoUpdate=true;this.render(engine,0,true);}
   deactivate(){this.active=false;this.renderer.shadowMap.autoUpdate=this.previousShadowUpdate??false;this.renderer.shadowMap.needsUpdate=true;}
@@ -119,6 +130,9 @@ export class RaceWorld{
       const visual=this.cars[car.id],point=trackPoint(car.progress,car.offset);
       visual.root.position.set(point.x,.025,point.z);visual.root.rotation.y=point.heading+Math.atan2(car.lateralSpeed,Math.max(8,car.speed));visual.model.rotation.z=-car.steer*.035;
       visual.paint.emissive.set(car.contact>0?'#704018':'#000000');visual.paint.emissiveIntensity=car.contact*.7;
+      const owned=car.id===0?engine.data.upgrades:[];
+      for(const [id,part]of Object.entries(visual.upgrades))part.visible=owned.includes(id);
+      for(const wheel of visual.wheels){const accent=wheel.children.find(child=>child.userData.tireAccent);if(accent)accent.visible=car.id===0&&owned.includes('tires');}
       for(const wheel of visual.wheels)wheel.rotation.x+=car.speed*dt/.34;
       if(visual.root.userData.marker)visual.root.userData.marker.position.y=2.4+Math.sin(r.elapsed*3)*.08;
     }
