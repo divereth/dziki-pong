@@ -1,4 +1,4 @@
-import {RaceEngine,beginRace,claimRaceReward,ensureRacing,saveRace,trackPoint,TRACK,PRIZES} from './racing.js';
+import {RaceEngine,beginRace,buyRaceUpgrade,claimRaceReward,ensureRacing,saveRace,trackPoint,TRACK,PRIZES,RACE_UPGRADE_PRICE,RACE_UPGRADES} from './racing.js';
 import {RaceWorld} from './race-world.js';
 
 const $=id=>document.getElementById(id);
@@ -11,6 +11,12 @@ export class RacingGame{
     this.engine=null;this.view=null;this.paused=false;this.keys=new Set();this.touches=new Map();this.attempt=0;this.entering=false;
     this.entry=$('race-entry');this.results=$('race-results');
     $('race-enter').addEventListener('click',()=>this.enter());$('race-cancel').addEventListener('click',()=>this.cancelEntry());
+    $('race-upgrades').addEventListener('click',event=>{
+      const button=event.target.closest('[data-race-upgrade]');if(!button)return;
+      const result=buyRaceUpgrade(this.getState(),button.dataset.raceUpgrade);
+      if(!result.ok){$('race-entry-message').textContent=result.message??'Nie udało się kupić ulepszenia.';this.renderUpgrades();return;}
+      this.onSave();this.renderUpgrades();$('race-entry-message').textContent=`${result.upgrade.name} zamontowany. Koszt: ${money(result.charged)}.`;
+    });
     this.entry.addEventListener('cancel',event=>{event.preventDefault();this.cancelEntry();});
     this.results.addEventListener('cancel',event=>event.preventDefault());
     $('race-claim').addEventListener('click',()=>this.claim());
@@ -36,10 +42,25 @@ export class RacingGame{
   clearInput(){this.keys.clear();this.touches.clear();document.querySelectorAll('[data-race-control]').forEach(b=>b.classList.remove('pressed'));}
   openEntry(){
     const state=this.getState();if(this.hasPending()){this.resumePending();return;}
-    $('race-entry-cash').textContent=`Twój portfel: ${money(state.cash)}`;
-    $('race-entry-message').textContent=state.cash<10000?'Brakuje gotówki na wpisowe. Wróć, gdy zbierzesz 10 000 zł.':'Jedna opłata obejmuje jeden wyścig. Samochód otrzymujesz na czas zawodów.';
+    this.renderUpgrades();
+    $('race-entry-message').textContent=state.cash<10000?'Brakuje gotówki na wpisowe. Wróć, gdy zbierzesz 10 000 zł.':'Jedna opłata obejmuje jeden wyścig. Ulepszenia zostają w garażu na kolejne starty.';
     $('race-enter').disabled=state.cash<10000;$('race-enter').textContent='Zapłać 10 000 zł i startuj';
     this.entry.showModal();
+  }
+  renderUpgrades(){
+    const state=this.getState(),owned=ensureRacing(state).upgrades,container=$('race-upgrades');
+    $('race-entry-cash').textContent=`Twój portfel: ${money(state.cash)}`;
+    container.replaceChildren(...RACE_UPGRADES.map(upgrade=>{
+      const card=document.createElement('article');card.className='race-upgrade';
+      const heading=document.createElement('h3');heading.textContent=upgrade.name;
+      const description=document.createElement('p');description.textContent=upgrade.description;
+      const button=document.createElement('button');button.type='button';button.dataset.raceUpgrade=upgrade.id;
+      button.className=owned[upgrade.id]?'secondary':'primary';
+      button.disabled=owned[upgrade.id]||state.cash<RACE_UPGRADE_PRICE;
+      button.textContent=owned[upgrade.id]?'Zamontowano':`Kup za ${money(RACE_UPGRADE_PRICE)}`;
+      card.append(heading,description,button);return card;
+    }));
+    $('race-enter').disabled=state.cash<10000;
   }
   cancelEntry(){this.attempt++;this.entry.close();this.onCancel?.();}
   prepare(){
