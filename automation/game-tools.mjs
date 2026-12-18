@@ -63,9 +63,19 @@ export function validateChanges(game, cwd = repositoryRoot, {allowEmpty = false}
 
 export function checkGame(game) {
   const site = resolve(repositoryRoot, game.site);
+  readFileSync(join(site, 'index.html'));
   for (const path of filesUnder(site).filter(path => publicFile(game, path) && path.endsWith('.js') && !path.startsWith('vendor/'))) {
     execFileSync(process.execPath, ['--check', join(site, path)], { stdio: 'inherit' });
   }
+  // Gameplay is experimental: different rules, scores and broken balance are
+  // allowed. Only trusted server/database checks remain a required test gate.
+  if (game.id === 'dziki-bieg') {
+    execFileSync(process.execPath, ['--test', 'backend/worker.test.mjs'], { cwd: resolve(repositoryRoot, game.root), stdio: 'inherit' });
+  }
+}
+
+// Historical behavior is useful for manual comparison, never a deployment gate.
+export function checkReference(game) {
   const tests = {
     'dziki-sprzedawca': ['economy.test.js', 'customers.test.js', 'market.test.js', 'polyhaven.test.js', 'market-stalls.test.js', 'black-market.test.js', 'characters.test.js', 'racing.test.js'],
     'dziki-bieg': ['tests/mechanics.mjs', 'tests/presentation.mjs', 'tests/rendering.test.mjs', 'tests/camera.test.mjs', 'tests/demo.test.mjs', 'tests/leaderboard.test.mjs', 'backend/worker.test.mjs'],
@@ -114,6 +124,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (command === 'configure') console.log(configureGame(game));
   else if (command === 'validate') console.log(validateChanges(game));
   else if (command === 'check') checkGame(game);
+  else if (command === 'check-reference') checkReference(game);
   else if (command === 'build') console.log(buildGame(game));
   else throw new Error('Unknown game command');
 }

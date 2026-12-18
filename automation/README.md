@@ -58,3 +58,11 @@ For hosting without an always-on Node process, use [`discord-worker/README.md`](
 Zlecenia Discord mogą obejmować wieloplikowe zmiany mechaniki oraz modele 3D, animacje i tekstury. Publiczne zasoby obsługują GLB, glTF, BIN, KTX2, HDR i EXR. Nadal obowiązuje granica wybranej gry i zakaz zmian infrastruktury oraz bibliotek vendor. Źródła Blender i skrypty robocze nie trafiają do publicznego katalogu. Generator ma do 60 minut (całe zadanie 75 minut).
 
 Powiadomienia zawierają opis zlecenia. Wynik generatora jest zachowywany również przy udanej zmianie, zapisany w metadanych PR i przekazywany do publikacji produkcyjnej. Niepowodzenie podaje etap awarii; dokładny błąd znajduje się w przebiegu GitHub Actions. Publikacja odczytuje opis z PR przed uruchomieniem zadania.
+
+## Experimental gameplay checks
+
+Discord previews, production deploys and CI use lightweight checks for all four games. `node automation/game-tools.mjs check GAME_ID` checks the entry point and JavaScript syntax; Bieg also checks its trusted leaderboard/database backend. The existing build and game-file boundary checks still apply.
+
+Gameplay may deliberately change speed, gravity, hitboxes, scores, lives, economy, controls or balance, even into silly or unfair experiments. Historical mechanics, exact scores, camera traces and recorded AI runs do not block these changes. The generator prompt explicitly allows this.
+
+For manual comparison only, run `node automation/game-tools.mjs check-reference GAME_ID`. These legacy tests may legitimately fail after a requested change; neither previews nor production requires them. Game tests stay outside the Discord editor's allowed files. Authentication, selected-game boundaries, infrastructure protection and admin promotion remain enforced.
