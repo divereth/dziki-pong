@@ -18,7 +18,7 @@ export class Game{
   constructor({event=()=>{},random=Math.random}={}){this.event=event;this.random=random;this.best=0;this.reset();this.state='title';}
   reset(){this.scores=[];this.wish=1;this.total=0;this.time=0;this.setupWish();}
   setupWish(){
-    this.distance=0;this.runTime=0;this.ticks=0;this.accumulator=0;this.speedPerFrame=14;this.speed=476;
+    this.distance=0;this.runTime=0;this.ticks=0;this.accumulator=0;this.speedPerFrame=MAX_SPEED_PER_FRAME;this.speed=MAX_SPEED_PER_FRAME*PHYSICS_HZ;
     this.score=0;this.runPoints=0;this.bonus=0;this.starChain=0;this.pixieChain=0;this.cameraY=-102;
     this.cameraX=0;this.engineX=320;this.shakeDirection=1;this.cameraAccumulator=0;
     this.player={x:60,nativeX:-260,bodyY:-41.25,y:-15.1,vy:0,jumps:0,grounded:false,
