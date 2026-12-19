@@ -10,7 +10,7 @@
   const BARRIER_APPEAR_DURATION = .45;
   const courtBackground = document.createElement('canvas');
   const backgroundCtx = courtBackground.getContext('2d');
-  const SERVE_SPEED = 420, MAX_SPEED = 1150, PADDLE_ACCELERATION = 1.075;
+  const SERVE_SPEED = 420, MAX_SPEED = 1150, MAX_BOOSTED_SPEED = MAX_SPEED*3, PADDLE_ACCELERATION = 1.075;
   const KEYBOARD_SPEED = 560, POINTER_SPEED = 1275, COMPUTER_SPEED = 450;
   const MIN_BALL_SCALE = .2, MAX_BALL_SCALE = 5, BALL_SIZE_CHANGE = 1.5;
   const obstacles = [];
@@ -24,9 +24,10 @@
   const FROZEN_SPEED = .58, FIREBALL_SPEED = 1.5;
   const PADDLE_EFFECT_DURATION = 30, PADDLE_FROZEN_SPEED = .4;
   function makeBall(x, y, vx, vy) {
-    return { x, y, vx, vy, sizeScale: 1, trail: [], effect: null, blackBallTime: 0, absorbedObstacles: [] };
+    return { x, y, vx, vy, sizeScale: 1, trail: [], effect: null, blackBallTime: 0, absorbedObstacles: [], paddleHits: { left: 0, right: 0 }, speedTripled: false };
   }
   function ballRadius(ball) { return R * ball.sizeScale; }
+  function ballSpeedLimit(ball) { return ball.speedTripled ? MAX_BOOSTED_SPEED : MAX_SPEED; }
   function ballColor(ball) {
     const red = clamp((Math.hypot(ball.vx, ball.vy)-SERVE_SPEED)/(MAX_SPEED-SERVE_SPEED),0,1);
     return `hsl(${51*(1-red)} 100% 50%)`;
@@ -34,7 +35,7 @@
   const state = { mode: 'ready', twoPlayer: false, targetScore: 10, cpu: 0, human: 0, left: (H-PH)/2, right: (H-PH)/2,
     balls: [makeBall(W/2+90,H/2,0,0)], splitUsed: false, paddleEffects: { left: null, right: null },
     barriers: { left: false, right: false }, barrierAge: { left: null, right: null },
-    delay: 0, aiTimer: 0, aiTarget: H/2, rally: 0, time: 0 };
+    delay: 0, aiTimer: 0, aiTarget: H/2, rally: 0, time: 0, boostNoticeUntil: 0 };
   const keys = new Set(), particles = [];
   const controls = {
     left: { target: null, pointerId: null, velocity: 0 },
@@ -65,7 +66,7 @@
     let speed=Math.hypot(ball.vx,ball.vy);
     if (ball.effect==='frozen') speed/=FROZEN_SPEED;
     else if (ball.effect==='fireball') speed*=FROZEN_SPEED;
-    speed=Math.min(MAX_SPEED,speed*(effect==='frozen' ? FROZEN_SPEED : FIREBALL_SPEED));
+    speed=Math.min(ballSpeedLimit(ball),speed*(effect==='frozen' ? FROZEN_SPEED : FIREBALL_SPEED));
     const angle=Math.atan2(ball.vy,ball.vx);
     ball.vx=Math.cos(angle)*speed; ball.vy=Math.sin(angle)*speed; ball.effect=effect;
     return true;
@@ -280,7 +281,8 @@
     const paddleName=side==='left' ? state.twoPlayer ? 'gracza 1' : 'komputera' : state.twoPlayer ? 'gracza 2' : 'gracza';
     const cancels=(incomingEffect==='fireball' && paddleEffect?.type==='frozen')
       || (incomingEffect==='frozen' && paddleEffect?.type==='fireball');
-    const speed = incomingEffect==='frozen' ? SERVE_SPEED : Math.min(MAX_SPEED, Math.hypot(b.vx,b.vy)*PADDLE_ACCELERATION);
+    const minimumSpeed=SERVE_SPEED*(b.speedTripled ? 3 : 1);
+    const speed = incomingEffect==='frozen' ? minimumSpeed : Math.min(ballSpeedLimit(b), Math.hypot(b.vx,b.vy)*PADDLE_ACCELERATION);
     b.vx = direction*speed*Math.cos(hit*1.03); b.vy = speed*Math.sin(hit*1.03);
     if (cancels) {
       state.paddleEffects[side]=null;
@@ -293,6 +295,18 @@
       $('announcement').textContent=$('status').textContent;
     }
     b.effect=null;
+    b.paddleHits[side]++;
+    if (!b.speedTripled && b.paddleHits.left>=3 && b.paddleHits.right>=3) {
+      b.speedTripled=true;
+      b.vx*=3; b.vy*=3;
+      const message='Obie platformy odbiły piłkę po 3 razy — prędkość ×3!';
+      $('status').textContent=message;
+      $('announcement').textContent=message;
+      $('round-message').textContent='PRĘDKOŚĆ ×3!';
+      state.boostNoticeUntil=state.time+1.35;
+      burst(b.x,b.y,'#d7ff3f',24);
+      tone(880,.18,'triangle');
+    }
     state.rally++; burst(b.x,b.y,direction>0 ? '#ff9a62' : '#d7ff3f'); bounceSound(direction>0 ? 340 : 520);
   }
   function hitPaddle(b, paddleX, paddleY, direction) {
@@ -347,7 +361,7 @@
       : b.x+radius>=x-BARRIER_WIDTH/2;
     if (!crossed || b.y+radius<top || b.y-radius>bottom) return;
     const hit = clamp((b.y-(top+BARRIER_HEIGHT/2))/(BARRIER_HEIGHT/2),-1,1);
-    const speed = Math.min(MAX_SPEED,Math.hypot(b.vx,b.vy)*PADDLE_ACCELERATION);
+    const speed = Math.min(ballSpeedLimit(b),Math.hypot(b.vx,b.vy)*PADDLE_ACCELERATION);
     b.x=x+direction*(BARRIER_WIDTH/2+radius+.1);
     b.vx=direction*speed*Math.cos(hit*.8); b.vy=speed*Math.sin(hit*.8);
     shatterBarrier(side);
@@ -429,6 +443,7 @@
     const copy=makeBall(contactX-tx*separation,contactY-ty*separation,
       Math.cos(angle-spread)*speed,Math.sin(angle-spread)*speed);
     copy.effect=b.effect; copy.sizeScale=b.sizeScale;
+    copy.paddleHits={...b.paddleHits}; copy.speedTripled=b.speedTripled;
     state.balls.push(copy);
     $('status').textContent='Dwie piłki! Każda daje osobny punkt';
     $('announcement').textContent='Rozdwojenie! Na planszy są teraz dwie piłki.';
@@ -470,7 +485,8 @@
     const acceleration=2250*(1-distance/range);
     b.vx+=dx/distance*acceleration*dt; b.vy+=dy/distance*acceleration*dt;
     const speed=Math.hypot(b.vx,b.vy);
-    if(speed>MAX_SPEED){b.vx*=MAX_SPEED/speed;b.vy*=MAX_SPEED/speed;}
+    const speedLimit=ballSpeedLimit(b);
+    if(speed>speedLimit){b.vx*=speedLimit/speed;b.vy*=speedLimit/speed;}
   }
   function blackHolePullRange(size) { return size*BLACK_HOLE_PULL_MULTIPLIER; }
   function pullObstaclesTowardBlackBalls(dt) {
@@ -541,6 +557,10 @@
   function update(dt) {
     if (state.mode !== 'playing') return;
     state.time += dt;
+    if (state.boostNoticeUntil && state.time>=state.boostNoticeUntil) {
+      if ($('round-message').textContent==='PRĘDKOŚĆ ×3!') $('round-message').textContent='';
+      state.boostNoticeUntil=0;
+    }
     for (const side of ['left','right']) {
       const effect=state.paddleEffects[side];
       if (effect && (effect.elapsed+=dt)>=PADDLE_EFFECT_DURATION) state.paddleEffects[side]=null;
