@@ -9,7 +9,8 @@ import {DemoController,demoRandom} from './demo.js';
 const $=id=>document.getElementById(id),canvas=$('game'),renderer=new Renderer(canvas),audio=new AudioSystem($('default-music'));
 const leaderboard=new Leaderboard($('leaderboard'));
 const settings=new Settings(audio,{setAmbientParticles:enabled=>renderer.ambientParticles=enabled});
-let best=0,mode='title',lastChange=performance.now(),introEnds=0,introAction='start',musicWanted=false,musicRequest=0,demoRun=false,demoAdvanceAt=0,demoRoute=4;
+const DEATH_SCREEN_DURATION=5000;
+let best=0,mode='title',lastChange=performance.now(),deathEnds=0,introEnds=0,introAction='start',musicWanted=false,musicRequest=0,demoRun=false,demoAdvanceAt=0,demoRoute=4;
 try{best=Number(localStorage.getItem('uniboar-best'))||0;}catch{}
 const game=new Game({event:name=>{
  if(name==='start'||name==='resume'){const firstWish=name==='start'&&game.wish===1;if(firstWish){touch.resetHints();audio.resetMusic();}musicWanted=true;requestMusic(firstWish);}
@@ -22,12 +23,12 @@ const touch=new TouchControls(game,()=>demoRun?'demo':mode);
 function requestMusic(firstWish=false){const request=++musicRequest;audio.unlock().then(ready=>{if(!ready||request!==musicRequest||!musicWanted)return;audio.startMusic();if(firstWish)audio.effect('boar');}).catch(()=>{});}
 const motion=matchMedia('(prefers-reduced-motion: reduce)');game.reducedMotion=motion.matches;motion.addEventListener('change',()=>game.reducedMotion=motion.matches);
 $('lives').innerHTML=[0,1,2].map(()=>'<span class="life"><canvas width="152" height="96" aria-hidden="true"></canvas></span>').join('');
-function changeMode(next){settings.close();mode=next;lastChange=performance.now();presentation.reset();refresh();if(next==='over'&&!demoRun)leaderboard.show(game.total);else leaderboard.close();if(demoRun&&['dead','over'].includes(next))demoAdvanceAt=performance.now()+2300;}
+function changeMode(next){settings.close();mode=next;lastChange=performance.now();if(next==='dying')deathEnds=lastChange+DEATH_SCREEN_DURATION;presentation.reset();refresh();if(next==='over'&&!demoRun)leaderboard.show(game.total);else leaderboard.close();if(demoRun&&['dead','over'].includes(next))demoAdvanceAt=performance.now()+2300;}
 function refresh(){
  touch.sync(mode==='playing'&&!demoRun);$('title-actions').hidden=mode!=='title';$('demo-start').hidden=mode!=='title';$('demo-controls').hidden=!demoRun;$('demo-controls').classList.toggle('demo-menu',['intro','dead','over'].includes(mode));
  $('menu-actions').hidden=!['title','instructions','dead','over','paused'].includes(mode);$('pause').hidden=mode!=='playing';
  $('result').classList.toggle('has-leaderboard',mode==='over'&&!demoRun);
- $('title-screen').hidden=!['title','instructions'].includes(mode);$('play').hidden=mode!=='title';$('instructions').hidden=mode!=='instructions';$('intro').hidden=mode!=='intro';$('result').hidden=!['dead','over'].includes(mode);$('paused').hidden=mode!=='paused';$('hud').hidden=!['playing','dying','paused'].includes(mode);$('touch-controls').hidden=mode!=='playing'||demoRun;
+ $('title-screen').hidden=!['title','instructions'].includes(mode);$('play').hidden=mode!=='title';$('instructions').hidden=mode!=='instructions';$('intro').hidden=mode!=='intro';$('result').hidden=!['dead','over'].includes(mode);$('death-overlay').hidden=mode!=='dying';$('paused').hidden=mode!=='paused';$('hud').hidden=!['playing','dying','paused'].includes(mode);$('touch-controls').hidden=mode!=='playing'||demoRun;
  if(mode==='dead'||mode==='over'){
   $('result-title').textContent=mode==='over'?'Three wishes complete':`Wish ${game.wish} complete`;
   renderer.drawWishHead($('result-head'),game.death);
@@ -84,7 +85,7 @@ function loop(now){
  if(mode==='intro'&&now>=introEnds){if(renderer.assetsReady&&(!demoRun||demo.ready)){game[introAction]();changeMode('playing');}else $('intro').lastElementChild.textContent=demoRun?'Getting ready…':'Preparing the forest…';}
  if(mode==='playing'||mode==='dying')game.update(dt);else if(mode==='title'||mode==='instructions')game.time+=dt;
  if((game.state==='dead'||game.state==='over')&&mode==='playing')changeMode('dying');
- if(mode==='dying'&&game.death&&game.death.age>=game.death.duration)changeMode(game.state);
+ if(mode==='dying'&&now>=deathEnds)changeMode(game.state);
  if(mode==='playing'||mode==='dying'){const view=presentation.sample();renderer.render(view,now/1000);audio.updateRunning(view.player,mode==='playing');}
  else audio.updateRunning(game.player,false);
  const tutorialCone=game.stars.find(s=>!s.broken&&!s.missed&&game.platforms.some(p=>p.slot===s.platformId&&p.ordinal===3));
