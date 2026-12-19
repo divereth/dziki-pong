@@ -646,9 +646,9 @@
   function drawCourtBackground() {
     courtBackground.width=canvas.width; courtBackground.height=canvas.height;
     backgroundCtx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
-    backgroundCtx.fillStyle='#6250cb'; backgroundCtx.fillRect(0,0,W,H);
+    backgroundCtx.fillStyle='#000'; backgroundCtx.fillRect(0,0,W,H);
     const shade=backgroundCtx.createLinearGradient(0,0,W,H);
-    shade.addColorStop(0,'#8b65e040'); shade.addColorStop(1,'#3422a440');
+    shade.addColorStop(0,'#10101018'); shade.addColorStop(1,'#00000018');
     backgroundCtx.fillStyle=shade; backgroundCtx.fillRect(0,0,W,H);
     backgroundCtx.strokeStyle='#c9b6ff12'; backgroundCtx.lineWidth=1;
     backgroundCtx.beginPath();
