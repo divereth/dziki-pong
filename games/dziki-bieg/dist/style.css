@@ -171,3 +171,19 @@ canvas.wish-spirit{left:32%;top:24%;width:36%;height:auto;aspect-ratio:16/10;bac
 .demo-controls>span{position:absolute;left:50%;top:calc(clamp(28px,4.2cqw,40px) + 2cqw);transform:translateX(-50%);padding:.5em .8em;border:1px solid #abc58288;border-radius:8px;background:#173c2de8}
 .demo-controls button{position:absolute;right:calc(clamp(70px,10cqw,100px) + 2cqw);top:1cqw;min-height:clamp(28px,4.2cqw,40px);padding:.5em .8em;border:1px solid #c2d79499;border-radius:8px;background:#173c2de6;color:inherit;font:inherit;touch-action:manipulation;pointer-events:auto}
 .demo-controls.demo-menu>span{display:none}
+
+/* A brief, stylized screen effect makes each crash or fall read clearly. */
+.impact-overlay{position:absolute;inset:0;z-index:25;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at center,transparent 42%,#760c1b26 100%);animation:impact-wash .88s ease-out both}
+.impact-overlay::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#a515253d,transparent 38%);animation:impact-top-wash .88s ease-out both}
+.impact-drip{position:absolute;top:0;left:var(--impact-x);width:var(--impact-width);height:var(--impact-length);transform:scaleY(0);transform-origin:top;border-radius:0 0 48% 48%;background:linear-gradient(90deg,#680b17,#b92331 48%,#7e101f);filter:drop-shadow(0 1px 3px #3c071280);animation:impact-drip-fall .76s cubic-bezier(.2,.7,.28,1) var(--impact-delay) both}
+.impact-drip::after{content:"";position:absolute;left:50%;bottom:-.8cqw;width:2.4cqw;height:3cqw;min-width:7px;min-height:8px;transform:translateX(-50%);border-radius:48% 52% 55% 45%;background:linear-gradient(135deg,#c62c39,#770c1a 76%);filter:drop-shadow(0 1px 2px #3c071280)}
+.impact-drip:nth-child(1){--impact-x:6%;--impact-length:18%;--impact-width:.9cqw;--impact-delay:0s}
+.impact-drip:nth-child(2){--impact-x:23%;--impact-length:27%;--impact-width:1.2cqw;--impact-delay:.08s}
+.impact-drip:nth-child(3){--impact-x:42%;--impact-length:15%;--impact-width:.8cqw;--impact-delay:.04s}
+.impact-drip:nth-child(4){--impact-x:64%;--impact-length:23%;--impact-width:1.1cqw;--impact-delay:.12s}
+.impact-drip:nth-child(5){--impact-x:81%;--impact-length:17%;--impact-width:.85cqw;--impact-delay:.03s}
+.impact-drip:nth-child(6){--impact-x:94%;--impact-length:29%;--impact-width:1.25cqw;--impact-delay:.16s}
+@keyframes impact-drip-fall{0%{opacity:.92;transform:scaleY(0)}72%{opacity:.92;transform:scaleY(1.04)}100%{opacity:.68;transform:scaleY(1)}}
+@keyframes impact-wash{0%{opacity:0}12%{opacity:1}72%{opacity:.82}100%{opacity:0}}
+@keyframes impact-top-wash{0%{opacity:0}15%{opacity:.9}100%{opacity:.18}}
+@media(prefers-reduced-motion:reduce){.impact-overlay,.impact-overlay::before{animation:none}.impact-overlay{background:#760c1b12}.impact-overlay::before{opacity:.2}.impact-drip{display:none}}

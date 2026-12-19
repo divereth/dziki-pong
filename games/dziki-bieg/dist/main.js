@@ -26,7 +26,7 @@ function changeMode(next){settings.close();mode=next;lastChange=performance.now(
 function refresh(){
  touch.sync(mode==='playing'&&!demoRun);$('title-actions').hidden=mode!=='title';$('demo-start').hidden=mode!=='title';$('demo-controls').hidden=!demoRun;$('demo-controls').classList.toggle('demo-menu',['intro','dead','over'].includes(mode));
  $('menu-actions').hidden=!['title','instructions','dead','over','paused'].includes(mode);$('pause').hidden=mode!=='playing';
- $('result').classList.toggle('has-leaderboard',mode==='over'&&!demoRun);
+ $('result').classList.toggle('has-leaderboard',mode==='over'&&!demoRun);$('impact-overlay').hidden=mode!=='dying';
  $('title-screen').hidden=!['title','instructions'].includes(mode);$('play').hidden=mode!=='title';$('instructions').hidden=mode!=='instructions';$('intro').hidden=mode!=='intro';$('result').hidden=!['dead','over'].includes(mode);$('paused').hidden=mode!=='paused';$('hud').hidden=!['playing','dying','paused'].includes(mode);$('touch-controls').hidden=mode!=='playing'||demoRun;
  if(mode==='dead'||mode==='over'){
   $('result-title').textContent=mode==='over'?'Three wishes complete':`Wish ${game.wish} complete`;
