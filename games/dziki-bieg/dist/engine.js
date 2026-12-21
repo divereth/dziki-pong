@@ -16,7 +16,7 @@ const PROBES={top:[1.7,-57],topRight:[26,-55.9],right:[23.95,-34.25],
   stick:[1.7,1.5],leftStick:[-20.4,1.3],rightStick:[28.5,.7],root:[1.7,16.5]};
 export class Game{
   constructor({event=()=>{},random=Math.random}={}){this.event=event;this.random=random;this.best=0;this.reset();this.state='title';}
-  reset(){this.scores=[];this.wish=1;this.total=0;this.time=0;this.setupWish();}
+  reset(){this.scores=[];this.wish=1;this.total=0;this.time=0;this.conePhasing=false;this.setupWish();}
   setupWish(){
     this.distance=0;this.runTime=0;this.ticks=0;this.accumulator=0;this.speedPerFrame=14;this.speed=476;
     this.score=0;this.runPoints=0;this.bonus=0;this.starChain=0;this.pixieChain=0;this.cameraY=-102;
@@ -276,9 +276,9 @@ export class Game{
         &&p.y-55.95<star.y+55.4-insetY-epsilon&&p.y-6.35+(attacking?CONE_DASH_REACH_DOWN:0)>star.y-52.4+insetY+epsilon){
         if(attacking){
           star.broken=true;this.starChain++;const points=this.starChain*100;this.bonus+=points;
-          this.popup(star.x-this.distance,star.y,'+'+points);this.burst(star.x-this.distance,star.y,24,'#ad733f',1.5,'shard');
+          this.popup(star.x-this.distance,star.y,'+'+points);this.popup(star.x-this.distance,star.y-34,'+5 zł');this.burst(star.x-this.distance,star.y,24,'#ad733f',1.5,'shard');
           this.shake=4;this.event('star');
-        }else{this.score=this.runPoints+this.bonus;this.die('You must dash through the pinecones.',star);return;}
+        }else if(!this.conePhasing){this.score=this.runPoints+this.bonus;this.die('You must dash through the pinecones.',star);return;}
       }
       // Despawn beyond the screen, independently of the boar's dash lunge.
       if(star.x-this.distance+Math.max(0,this.cameraX)<-CONE_OFFSCREEN_MARGIN)star.missed=true;
