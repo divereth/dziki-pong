@@ -16,10 +16,10 @@ const PROBES={top:[1.7,-57],topRight:[26,-55.9],right:[23.95,-34.25],
   stick:[1.7,1.5],leftStick:[-20.4,1.3],rightStick:[28.5,.7],root:[1.7,16.5]};
 export class Game{
   constructor({event=()=>{},random=Math.random}={}){this.event=event;this.random=random;this.best=0;this.reset();this.state='title';}
-  reset(){this.scores=[];this.wish=1;this.total=0;this.time=0;this.setupWish();}
+  reset(){this.scores=[];this.wish=1;this.total=0;this.time=0;this.coins=0;this.elixirForNextWish=false;this.setupWish();}
   setupWish(){
     this.distance=0;this.runTime=0;this.ticks=0;this.accumulator=0;this.speedPerFrame=14;this.speed=476;
-    this.score=0;this.runPoints=0;this.bonus=0;this.starChain=0;this.pixieChain=0;this.cameraY=-102;
+    this.score=0;this.runPoints=0;this.bonus=0;this.starChain=0;this.pixieChain=0;this.elixirActive=false;this.cameraY=-102;
     this.cameraX=0;this.engineX=320;this.shakeDirection=1;this.cameraAccumulator=0;
     this.player={x:60,nativeX:-260,bodyY:-41.25,y:-15.1,vy:0,jumps:0,grounded:false,
       gravity:0,thrust:0,applyGravity:true,touchGround:0,coyote:0,upPress:false,
@@ -36,8 +36,9 @@ export class Game{
     this.platforms.forEach(p=>this.spawnPinecone(p));
     this.particles=[];this.popups=[];this.shake=0;this.flash=0;this.death=null;
   }
-  start(){this.reset();this.state='playing';this.event('start');}
-  continue(){if(this.state!=='dead')return;this.wish++;this.setupWish();this.state='playing';this.event('start');}
+  start(){const coins=this.coins||0,drink=this.elixirForNextWish||false;this.reset();this.coins=coins;this.elixirActive=drink;this.elixirForNextWish=false;this.state='playing';this.event('start');}
+  continue(){if(this.state!=='dead')return;const drink=this.elixirForNextWish;this.wish++;this.setupWish();this.elixirActive=drink;this.elixirForNextWish=false;this.state='playing';this.event('start');}
+  buyElixir(){if(!['dead','over'].includes(this.state)||this.elixirForNextWish||this.coins<15)return false;this.coins-=15;this.elixirForNextWish=true;return true;}
   jump(){if(this.state!=='playing')return false;this.player.jumpHeld=true;this.jumpQueued=true;return this.player.animState!=='charge';}
   releaseJump(){this.player.jumpHeld=false;}
   canDash(){return this.player.chargeCoolDown>20&&this.player.airMeter>40;}
@@ -275,9 +276,11 @@ export class Game{
       if(wx-32.55<star.x+32.05-insetX-epsilon&&wx+26.55>star.x-38.05+insetX+epsilon
         &&p.y-55.95<star.y+55.4-insetY-epsilon&&p.y-6.35+(attacking?CONE_DASH_REACH_DOWN:0)>star.y-52.4+insetY+epsilon){
         if(attacking){
-          star.broken=true;this.starChain++;const points=this.starChain*100;this.bonus+=points;
-          this.popup(star.x-this.distance,star.y,'+'+points);this.burst(star.x-this.distance,star.y,24,'#ad733f',1.5,'shard');
+          star.broken=true;this.starChain++;const points=this.starChain*100;this.bonus+=points;this.coins+=5;
+          this.popup(star.x-this.distance,star.y,'+'+points);this.popup(star.x-this.distance,star.y-27,'+5 zł');this.burst(star.x-this.distance,star.y,24,'#ad733f',1.5,'shard');
           this.shake=4;this.event('star');
+        }else if(this.elixirActive){
+          if(!star.phased){star.phased=true;this.popup(star.x-this.distance,star.y,'PHASE');this.burst(star.x-this.distance,star.y,8,'#9ae8d2',.65,'spark');}
         }else{this.score=this.runPoints+this.bonus;this.die('You must dash through the pinecones.',star);return;}
       }
       // Despawn beyond the screen, independently of the boar's dash lunge.
