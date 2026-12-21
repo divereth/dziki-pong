@@ -16,16 +16,16 @@ function forecastWorld(amount){
  }
 }
 export function demoSnapshot(game){
- const fields=['distance','ticks','speedPerFrame','speed','score','runPoints','bonus','starChain','pixieChain','wish','state','cameraY','cameraX','engineX','platformSerial','shake','shakeDirection'];
+ const fields=['distance','ticks','speedPerFrame','speed','score','runPoints','bonus','starChain','pixieChain','coinsEarned','wish','state','cameraY','cameraX','engineX','platformSerial','shake','shakeDirection'];
  const snapshot=Object.fromEntries(fields.map(key=>[key,game[key]]));
  snapshot.player={...game.player,rotationHistory:[...game.player.rotationHistory]};
  snapshot.platforms=game.platforms.map(({template,points,...platform})=>({...platform,dots:Object.fromEntries(Object.entries(platform.dots).map(([key,dot])=>[key,{...dot}]))}));
- snapshot.stars=game.stars.map(object=>({...object}));snapshot.pixies=game.pixies.map(object=>({...object}));snapshot.scores=[...game.scores];return snapshot;
+ snapshot.stars=game.stars.map(object=>({...object}));snapshot.pixies=game.pixies.map(object=>({...object}));snapshot.potions={...game.potions};snapshot.scores=[...game.scores];return snapshot;
 }
 export function forecastGame(snapshot){
  const g=Object.assign(Object.create(Game.prototype),snapshot);
  g.platforms=snapshot.platforms.map(p=>({...p,template:terrainTemplate(p.templateId),dots:Object.fromEntries(Object.entries(p.dots).map(([key,dot])=>[key,{...dot}]))}));
- g.player={...snapshot.player,rotationHistory:[...snapshot.player.rotationHistory]};g.stars=snapshot.stars.map(o=>({...o}));g.pixies=snapshot.pixies.map(o=>({...o}));g.scores=[...snapshot.scores];
+ g.player={...snapshot.player,rotationHistory:[...snapshot.player.rotationHistory]};g.stars=snapshot.stars.map(o=>({...o}));g.pixies=snapshot.pixies.map(o=>({...o}));g.potions={...snapshot.potions};g.scores=[...snapshot.scores];
  g.event=noop;g.burst=noop;g.popup=noop;g.updateCamera=noop;g.moveWorld=forecastWorld;g.random=()=>.5;return g;
 }
 export function applyDemoAction(game,action){

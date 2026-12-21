@@ -9,19 +9,53 @@ import {DemoController,demoRandom} from './demo.js';
 const $=id=>document.getElementById(id),canvas=$('game'),renderer=new Renderer(canvas),audio=new AudioSystem($('default-music'));
 const leaderboard=new Leaderboard($('leaderboard'));
 const settings=new Settings(audio,{setAmbientParticles:enabled=>renderer.ambientParticles=enabled});
-let best=0,mode='title',lastChange=performance.now(),introEnds=0,introAction='start',musicWanted=false,musicRequest=0,demoRun=false,demoAdvanceAt=0,demoRoute=4;
+const POTIONS=[
+ {id:'phase',name:'Eliksir przenikalności',cost:25,hud:'Przenikalność'},
+ {id:'thirdJump',name:'Eliksir trzeciego skoku',cost:35,hud:'Trzeci skok'},
+ {id:'pixieMagnet',name:'Eliksir magnetyzmu',cost:20,hud:'Magnetyzm'},
+ {id:'ward',name:'Eliksir dębowej osłony',cost:40,hud:'Dębowa osłona'}
+];
+const ECONOMY_KEY='uniboar-economy-v1';
+let best=0,coins=0,pendingPotions={},mode='title',lastChange=performance.now(),introEnds=0,introAction='start',musicWanted=false,musicRequest=0,demoRun=false,demoAdvanceAt=0,demoRoute=4,shownPotions='';
 try{best=Number(localStorage.getItem('uniboar-best'))||0;}catch{}
-const game=new Game({event:name=>{
+try{
+ const economy=JSON.parse(localStorage.getItem(ECONOMY_KEY)||'{}');
+ if(Number.isSafeInteger(economy.coins)&&economy.coins>=0)coins=economy.coins;
+ for(const potion of POTIONS)if(economy.potions?.[potion.id]===true)pendingPotions[potion.id]=true;
+}catch{}
+function saveEconomy(){try{localStorage.setItem(ECONOMY_KEY,JSON.stringify({coins,potions:pendingPotions}));}catch{}}
+const game=new Game({event:(name,detail=0)=>{
  if(name==='start'||name==='resume'){const firstWish=name==='start'&&game.wish===1;if(firstWish){touch.resetHints();audio.resetMusic();}musicWanted=true;requestMusic(firstWish);}
  else if(name==='pause'){musicWanted=false;++musicRequest;audio.stopMusic();}
  else if(name==='death'){if(game.state==='over'){musicWanted=false;++musicRequest;audio.stopMusic();}audio.effect('death');if(demoRun){demo.bestWish=Math.max(demo.bestWish,game.score);game.best=best;}else{best=Math.max(best,game.best);try{localStorage.setItem('uniboar-best',String(best));}catch{}}}
- else {if(name==='jump'||name==='double')touch.markUsed('jump');if(name==='dash')touch.markUsed('dash');audio.effect(name);}
+ else {if(name==='star'&&!demoRun){coins+=Number(detail)||5;saveEconomy();}if(name==='jump'||name==='double')touch.markUsed('jump');if(name==='dash')touch.markUsed('dash');audio.effect(name);}
 }});const presentation=new Presentation(game);game.best=best;
 const demo=new DemoController(game,{onFailure:()=>{endDemo();$('demo-start').textContent='AI demo unavailable';$('demo-start').disabled=true;}});
 const touch=new TouchControls(game,()=>demoRun?'demo':mode);
 function requestMusic(firstWish=false){const request=++musicRequest;audio.unlock().then(ready=>{if(!ready||request!==musicRequest||!musicWanted)return;audio.startMusic();if(firstWish)audio.effect('boar');}).catch(()=>{});}
 const motion=matchMedia('(prefers-reduced-motion: reduce)');game.reducedMotion=motion.matches;motion.addEventListener('change',()=>game.reducedMotion=motion.matches);
 $('lives').innerHTML=[0,1,2].map(()=>'<span class="life"><canvas width="152" height="96" aria-hidden="true"></canvas></span>').join('');
+function refreshShop(){
+ $('shop').hidden=demoRun;
+ $('shop-balance').textContent=`Saldo: ${coins} zł · rozbita szyszka: +5 zł`;
+ for(const button of document.querySelectorAll('[data-potion]')){
+  const potion=POTIONS.find(item=>item.id===button.dataset.potion),ready=!!pendingPotions[potion.id],affordable=coins>=potion.cost;
+  const status=button.querySelector('[data-shop-status]');
+  status.textContent=ready?'Na następną rundę ✓':affordable?`Kup · ${potion.cost} zł`:`${potion.cost} zł · za mało`;
+  button.disabled=ready||!affordable||demoRun;button.classList.toggle('shop-ready',ready);
+  button.setAttribute('aria-label',`${potion.name}. ${ready?'Już kupiono na następną rundę':affordable?`Kup za ${potion.cost} zł`:`Koszt ${potion.cost} zł, za mało pieniędzy`}`);
+ }
+}
+function refreshPotionHud(){
+ const active=POTIONS.filter(potion=>game.potions?.[potion.id]).map(potion=>potion.hud).join(' · ');
+ const label=active?`Eliksiry: ${active}`:'';
+ if(label!==shownPotions){$('active-potions').textContent=label;$('active-potions').hidden=!label;shownPotions=label;}
+}
+document.querySelectorAll('[data-potion]').forEach(button=>button.addEventListener('click',()=>{
+ const potion=POTIONS.find(item=>item.id===button.dataset.potion);
+ if(!potion||pendingPotions[potion.id]||coins<potion.cost)return;
+ coins-=potion.cost;pendingPotions[potion.id]=true;saveEconomy();refreshShop();
+}));
 function changeMode(next){settings.close();mode=next;lastChange=performance.now();presentation.reset();refresh();if(next==='over'&&!demoRun)leaderboard.show(game.total);else leaderboard.close();if(demoRun&&['dead','over'].includes(next))demoAdvanceAt=performance.now()+2300;}
 function refresh(){
  touch.sync(mode==='playing'&&!demoRun);$('title-actions').hidden=mode!=='title';$('demo-start').hidden=mode!=='title';$('demo-controls').hidden=!demoRun;$('demo-controls').classList.toggle('demo-menu',['intro','dead','over'].includes(mode));
@@ -34,8 +68,10 @@ function refresh(){
   $('wish-scores').innerHTML=[0,1,2].map((i)=>`<div class="wish-score"><span>${['1st','2nd','3rd'][i]} Wish:</span><strong>${game.scores[i]===undefined?'':Math.floor(game.scores[i])}</strong><i></i></div>`).join('');
   $('result-total').hidden=false;$('result-total').textContent=game.total;
   $('result-message').textContent='';
+  refreshShop();
   $('next').textContent=demoRun?(mode==='over'?'A new AI run starts soon…':'The next AI wish starts soon…'):mode==='over'?'Press Z to make your dreams come true again!':'Press Z to make your next wish!';
  }
+ refreshPotionHud();
 }
 function focus(){canvas.focus({preventScroll:true});}
 function advance(){
@@ -81,7 +117,7 @@ let previous=performance.now(),shownWishes=-1;
 function loop(now){
  const dt=Math.min((now-previous)/1000,.1);previous=now;
  if(demoRun&&['dead','over'].includes(mode)&&now>=demoAdvanceAt)advance();
- if(mode==='intro'&&now>=introEnds){if(renderer.assetsReady&&(!demoRun||demo.ready)){game[introAction]();changeMode('playing');}else $('intro').lastElementChild.textContent=demoRun?'Getting ready…':'Preparing the forest…';}
+ if(mode==='intro'&&now>=introEnds){if(renderer.assetsReady&&(!demoRun||demo.ready)){if(!demoRun){game.nextPotions={...pendingPotions};pendingPotions={};saveEconomy();}game[introAction]();changeMode('playing');}else $('intro').lastElementChild.textContent=demoRun?'Getting ready…':'Preparing the forest…';}
  if(mode==='playing'||mode==='dying')game.update(dt);else if(mode==='title'||mode==='instructions')game.time+=dt;
  if((game.state==='dead'||game.state==='over')&&mode==='playing')changeMode('dying');
  if(mode==='dying'&&game.death&&game.death.age>=game.death.duration)changeMode(game.state);
@@ -92,6 +128,8 @@ function loop(now){
  const showDashHint=!demoRun&&mode==='playing'&&game.player.dash<=0&&coneGap>-20&&coneGap<550;
  if($('dash-hint').hidden===showDashHint)$('dash-hint').hidden=!showDashHint;
  const shownScore=String(Math.floor(game.score));if($('score').textContent!==shownScore)$('score').textContent=shownScore;
+ const walletLabel=`🪙 ${coins} zł`;if($('wallet').textContent!==walletLabel)$('wallet').textContent=walletLabel;
+ refreshPotionHud();
  if(demoRun){const peak=Math.max(demo.bestWish,game.score),label='AI demo · Best wish '+Math.floor(peak).toLocaleString()+(peak>=100000?' ✓':'');if($('demo-status').textContent!==label)$('demo-status').textContent=label;}
  if(shownWishes!==game.scores.length){shownWishes=game.scores.length;
   [...$('lives').children].forEach((el,i)=>el.classList.toggle('used',i>=3-shownWishes));

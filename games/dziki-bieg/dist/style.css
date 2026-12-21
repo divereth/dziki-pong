@@ -171,3 +171,34 @@ canvas.wish-spirit{left:32%;top:24%;width:36%;height:auto;aspect-ratio:16/10;bac
 .demo-controls>span{position:absolute;left:50%;top:calc(clamp(28px,4.2cqw,40px) + 2cqw);transform:translateX(-50%);padding:.5em .8em;border:1px solid #abc58288;border-radius:8px;background:#173c2de8}
 .demo-controls button{position:absolute;right:calc(clamp(70px,10cqw,100px) + 2cqw);top:1cqw;min-height:clamp(28px,4.2cqw,40px);padding:.5em .8em;border:1px solid #c2d79499;border-radius:8px;background:#173c2de6;color:inherit;font:inherit;touch-action:manipulation;pointer-events:auto}
 .demo-controls.demo-menu>span{display:none}
+
+/* Between-round elixir shop and the carried coin balance. */
+.wallet{position:absolute;top:1.25cqw;right:1.5cqw;color:#f1f6d5;font:600 clamp(11px,1.7cqw,17px)/1.2 Arial,sans-serif;text-shadow:0 1px 4px #173323}
+.active-potions{position:absolute;top:12.3cqw;left:50%;transform:translateX(-50%);max-width:80%;padding:.45em .8em;border:1px solid #c2d79488;border-radius:999px;background:#173c2de8;color:#eff8dc;font:600 clamp(10px,1.45cqw,15px)/1.2 Arial,sans-serif;text-align:center;white-space:nowrap;text-shadow:0 1px 3px #173323}
+.result,.result:has(#result-total:not([hidden])){grid-template-rows:auto minmax(0,1fr) auto auto auto}
+.result .shop{grid-row:3;align-self:stretch;width:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:.5cqw}
+.shop-heading{display:flex;align-items:baseline;justify-content:space-between;gap:1cqw}
+.shop-heading h2{margin:0;color:#e4f1c6;font:italic 600 clamp(13px,2cqw,20px)/1.1 Georgia,serif}
+.shop-heading p{margin:0;color:#c8dda9;font:clamp(9px,1.2cqw,12px)/1.2 Arial,sans-serif;text-align:right}
+.shop-potions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45cqw;min-height:0}
+.result .shop-potion{position:static;inset:auto;width:100%;min-width:0;min-height:0;margin:0;padding:.45cqw .7cqw;border:1px solid #abc77a99;border-radius:.8cqw;background:linear-gradient(135deg,#234f35ed,#183d2fee);color:#eff8dc;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:.6cqw;text-align:left;letter-spacing:normal;text-shadow:none;line-height:1.15;cursor:pointer}
+.result .shop-potion strong{min-width:0;font:600 clamp(10px,1.35cqw,14px)/1.15 Arial,sans-serif}
+.result .shop-potion span{grid-column:1;color:#cce0b0;font:clamp(9px,1.1cqw,11px)/1.15 Arial,sans-serif}
+.result .shop-potion small{grid-column:2;grid-row:1/3;color:#f0dfa3;font:600 clamp(9px,1.15cqw,12px)/1.15 Arial,sans-serif;text-align:right;white-space:nowrap}
+.result .shop-potion:hover:not(:disabled){background:linear-gradient(135deg,#3d7044,#28563a);border-color:#d6e9a4}
+.result .shop-potion:disabled{opacity:.76;cursor:default}
+.result .shop-potion.shop-ready{border-color:#c0d98a;background:linear-gradient(135deg,#42663c,#284a34)}
+.result .result-total{grid-row:4}
+.result .result-total{position:static;inset:auto;width:auto}
+.result #next{position:static;inset:auto;grid-row:5;width:auto;margin:.65cqw 0 0}
+.result.has-leaderboard .leaderboard{grid-row:1/6}
+@media(max-width:640px){
+ .result .shop{gap:3px}
+ .shop-potions{gap:3px}
+ .result .shop-potion{padding:3px 5px;border-radius:5px;column-gap:4px}
+ .shop-heading h2{font-size:clamp(12px,1.9cqw,16px)}
+ .shop-heading p{font-size:clamp(8px,1.05cqw,10px)}
+ .result .shop-potion strong{font-size:clamp(9px,1.2cqw,12px)}
+ .result .shop-potion span{font-size:clamp(8px,1cqw,10px)}
+ .result .shop-potion small{font-size:clamp(8px,1.05cqw,10px)}
+}
