@@ -9,7 +9,7 @@ import {DemoController,demoRandom} from './demo.js';
 const $=id=>document.getElementById(id),canvas=$('game'),renderer=new Renderer(canvas),audio=new AudioSystem($('default-music'));
 const leaderboard=new Leaderboard($('leaderboard'));
 const settings=new Settings(audio,{setAmbientParticles:enabled=>renderer.ambientParticles=enabled});
-let best=0,mode='title',lastChange=performance.now(),introEnds=0,introAction='start',musicWanted=false,musicRequest=0,demoRun=false,demoAdvanceAt=0,demoRoute=4;
+let best=0,mode='title',lastChange=performance.now(),introEnds=0,introAction='start',musicWanted=false,musicRequest=0,demoRun=false,demoAdvanceAt=0,demoRoute=4,demoEconomy=null;
 try{best=Number(localStorage.getItem('uniboar-best'))||0;}catch{}
 const game=new Game({event:name=>{
  if(name==='start'||name==='resume'){const firstWish=name==='start'&&game.wish===1;if(firstWish){touch.resetHints();audio.resetMusic();}musicWanted=true;requestMusic(firstWish);}
@@ -36,6 +36,16 @@ function refresh(){
   $('result-message').textContent='';
   $('next').textContent=demoRun?(mode==='over'?'A new AI run starts soon…':'The next AI wish starts soon…'):mode==='over'?'Press Z to make your dreams come true again!':'Press Z to make your next wish!';
  }
+ $('round-shop').hidden=demoRun||!['dead','over'].includes(mode);
+ if(!$('round-shop').hidden)refreshShop();
+}
+function refreshShop(){
+ $('wallet').textContent=`${game.coins} zł`;
+ $('wallet-hud').textContent=`${game.elixirActive?'🧪 ':''}🌰 ${game.coins} zł`;
+ const ready=game.elixirForNextWish;
+ $('buy-elixir').disabled=ready||game.coins<15;
+ $('buy-elixir').textContent=ready?'Elixir purchased':'Pinecone phasing elixir · 15 zł';
+ $('elixir-status').textContent=ready?'Ready for the next wish. Pass through pinecones you do not smash.':game.coins<15?'Smash pinecones to earn 5 zł each.':'Buy an elixir to pass through pinecones you do not smash during the next wish.';
 }
 function focus(){canvas.focus({preventScroll:true});}
 function advance(){
@@ -47,11 +57,14 @@ function advance(){
  focus();
 }
 $('play').addEventListener('click',advance);$('begin').addEventListener('click',advance);$('next').addEventListener('click',advance);$('resume').addEventListener('click',advance);
+$('buy-elixir').addEventListener('click',()=>{if(game.buyElixir())refreshShop();});
 function endDemo(){
- demoRun=false;demo.stop();musicWanted=false;++musicRequest;audio.stopMusic();audio.stopHooves();game.state='title';game.random=Math.random;game.best=best;changeMode('title');focus();
+ demoRun=false;demo.stop();musicWanted=false;++musicRequest;audio.stopMusic();audio.stopHooves();game.state='title';game.random=Math.random;game.best=best;
+ if(demoEconomy){game.coins=demoEconomy.coins;game.elixirForNextWish=demoEconomy.elixirForNextWish;game.elixirActive=false;demoEconomy=null;}
+ changeMode('title');focus();
 }
 $('demo-start').addEventListener('click',()=>{
- audio.unlock().catch(()=>{});demoRun=true;demoRoute=4;demo.bestWish=0;game.random=demoRandom(demoRoute);game.state='title';introAction='start';if(!demo.prepare())return;$('intro').lastElementChild.textContent='Chasing 100,000…';changeMode('intro');introEnds=performance.now()+1800;focus();
+ audio.unlock().catch(()=>{});demoEconomy={coins:game.coins,elixirForNextWish:game.elixirForNextWish};demoRun=true;demoRoute=4;demo.bestWish=0;game.random=demoRandom(demoRoute);game.state='title';introAction='start';if(!demo.prepare())return;$('intro').lastElementChild.textContent='Chasing 100,000…';changeMode('intro');introEnds=performance.now()+1800;focus();
 });
 $('demo-stop').addEventListener('click',endDemo);
 function pause(){if(mode==='playing'){game.pause();changeMode('paused');}else if(mode==='paused')advance();}
@@ -92,6 +105,7 @@ function loop(now){
  const showDashHint=!demoRun&&mode==='playing'&&game.player.dash<=0&&coneGap>-20&&coneGap<550;
  if($('dash-hint').hidden===showDashHint)$('dash-hint').hidden=!showDashHint;
  const shownScore=String(Math.floor(game.score));if($('score').textContent!==shownScore)$('score').textContent=shownScore;
+ const shownWallet=`${game.elixirActive?'🧪 ':''}🌰 ${game.coins} zł`;if($('wallet-hud').textContent!==shownWallet)$('wallet-hud').textContent=shownWallet;
  if(demoRun){const peak=Math.max(demo.bestWish,game.score),label='AI demo · Best wish '+Math.floor(peak).toLocaleString()+(peak>=100000?' ✓':'');if($('demo-status').textContent!==label)$('demo-status').textContent=label;}
  if(shownWishes!==game.scores.length){shownWishes=game.scores.length;
   [...$('lives').children].forEach((el,i)=>el.classList.toggle('used',i>=3-shownWishes));
