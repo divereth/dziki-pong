@@ -171,3 +171,23 @@ canvas.wish-spirit{left:32%;top:24%;width:36%;height:auto;aspect-ratio:16/10;bac
 .demo-controls>span{position:absolute;left:50%;top:calc(clamp(28px,4.2cqw,40px) + 2cqw);transform:translateX(-50%);padding:.5em .8em;border:1px solid #abc58288;border-radius:8px;background:#173c2de8}
 .demo-controls button{position:absolute;right:calc(clamp(70px,10cqw,100px) + 2cqw);top:1cqw;min-height:clamp(28px,4.2cqw,40px);padding:.5em .8em;border:1px solid #c2d79499;border-radius:8px;background:#173c2de6;color:inherit;font:inherit;touch-action:manipulation;pointer-events:auto}
 .demo-controls.demo-menu>span{display:none}
+
+/* Cone earnings stay available between runs; the purchased potion powers the next one. */
+#wallet{position:absolute;top:calc(1cqw + clamp(28px,4.2cqw,40px) + .6cqw);right:1.2cqw;padding:.3em .6em;border:1px solid #c4dc9b88;border-radius:999px;background:#173c2de8;color:#f0f8dc;font:600 max(11px,1.8cqw)/1.2 Arial,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #132c20}
+#elixir-status{position:absolute;top:calc(1cqw + clamp(28px,4.2cqw,40px) + clamp(22px,3cqw,32px) + 1cqw);right:1.2cqw;padding:.35em .65em;border-radius:999px;background:#d7efac;color:#23432c;font:600 max(10px,1.35cqw)/1.2 Arial,sans-serif;box-shadow:0 1px 8px #d7efac66}
+.result-actions{grid-row:4;display:flex;align-items:center;justify-content:center;gap:1cqw;width:100%;margin:.65cqw 0 0}
+.result-actions #next,.result-actions #shop-open{position:static;inset:auto;width:auto;min-width:0;margin:0;line-height:1.15;white-space:normal}
+.result-actions #next{flex:1;padding:.2em .4em}
+.result-actions #shop-open{flex:none;padding:.45em .7em;border:1px solid #c3db97;border-radius:8px;background:#234a35;color:#ecf6d9;font:600 max(12px,2.2cqw)/1.15 Arial,sans-serif;letter-spacing:0;text-shadow:0 1px 3px #10291d}
+.result-actions #shop-open:hover{background:#41643b}
+.result.has-leaderboard .result-actions{grid-column:1/-1}
+.shop-card{display:flex;flex-direction:column;gap:clamp(8px,1.5cqw,15px)}
+.shop-card h2{margin:0}
+.shop-balance,.shop-status{margin:0;text-align:center;color:#d9edbd}
+.shop-item{padding:clamp(10px,1.8cqw,18px);border:1px solid #a9c98788;border-radius:9px;background:#183a2c}
+.shop-item h3{margin:0 0 .55em;text-align:center;color:#eef7d7;font:italic 600 clamp(15px,2.4cqw,23px)/1.15 Georgia,serif}
+.shop-item p{margin:.4em 0 .9em;line-height:1.45}
+.shop-item strong{display:block;text-align:center;color:#f0d995}
+.shop-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.shop-actions button:disabled{opacity:.55;cursor:default}
+@media(max-width:640px){.shop-card{display:flex;grid-template-columns:none}.shop-card h2{grid-column:auto}.result-actions{gap:1.2cqw}.result-actions #shop-open{font-size:max(11px,2cqw)}}
