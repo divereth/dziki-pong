@@ -15,9 +15,10 @@ const PROBES={top:[1.7,-57],topRight:[26,-55.9],right:[23.95,-34.25],
   bottom:[1.7,0],bottomLeft:[-20.4,-.2],bottomRight:[28.5,-.8],
   stick:[1.7,1.5],leftStick:[-20.4,1.3],rightStick:[28.5,.7],root:[1.7,16.5]};
 export class Game{
-  constructor({event=()=>{},random=Math.random}={}){this.event=event;this.random=random;this.best=0;this.reset();this.state='title';}
+  constructor({event=()=>{},random=Math.random}={}){this.event=event;this.random=random;this.best=0;this.nextPotions={};this.reset();this.state='title';}
   reset(){this.scores=[];this.wish=1;this.total=0;this.time=0;this.setupWish();}
   setupWish(){
+    this.potions={...this.nextPotions};this.nextPotions={};this.coinsEarned=0;
     this.distance=0;this.runTime=0;this.ticks=0;this.accumulator=0;this.speedPerFrame=14;this.speed=476;
     this.score=0;this.runPoints=0;this.bonus=0;this.starChain=0;this.pixieChain=0;this.cameraY=-102;
     this.cameraX=0;this.engineX=320;this.shakeDirection=1;this.cameraAccumulator=0;
@@ -221,8 +222,9 @@ export class Game{
             this.event('jump');this.burst(p.x,p.y-8,6,'#fff9ff');
           }
         }else{
-          if(!p.upPress&&p.gravity>6&&p.jumps===1){
-            p.jumps=2;p.applyGravity=true;p.thrust=14;p.gravity=2;p.animState='jump';
+          const maxJumps=this.potions.thirdJump?3:2;
+          if(!p.upPress&&p.gravity>6&&p.jumps>0&&p.jumps<maxJumps){
+            p.jumps++;p.applyGravity=true;p.thrust=14;p.gravity=2;p.animState='jump';
             this.event('double');this.burst(p.x,p.y-22,10,'#ffe2ff');
           }
           p.gravity-=.75;
@@ -272,17 +274,23 @@ export class Game{
       const attacking=p.animState==='charge'||p.chargeEndTime>0;
       const insetX=attacking?0:CONE_HURT_INSET_X,insetY=attacking?0:CONE_HURT_INSET_Y;
       const epsilon=attacking?0:CONE_HURT_EPSILON;
-      if(wx-32.55<star.x+32.05-insetX-epsilon&&wx+26.55>star.x-38.05+insetX+epsilon
+      if(!star.passed&&wx-32.55<star.x+32.05-insetX-epsilon&&wx+26.55>star.x-38.05+insetX+epsilon
         &&p.y-55.95<star.y+55.4-insetY-epsilon&&p.y-6.35+(attacking?CONE_DASH_REACH_DOWN:0)>star.y-52.4+insetY+epsilon){
         if(attacking){
-          star.broken=true;this.starChain++;const points=this.starChain*100;this.bonus+=points;
-          this.popup(star.x-this.distance,star.y,'+'+points);this.burst(star.x-this.distance,star.y,24,'#ad733f',1.5,'shard');
-          this.shake=4;this.event('star');
+          star.broken=true;this.starChain++;const points=this.starChain*100;this.bonus+=points;this.coinsEarned+=5;
+          this.popup(star.x-this.distance,star.y,'+'+points+' · +5 zł');this.burst(star.x-this.distance,star.y,24,'#ad733f',1.5,'shard');
+          this.shake=4;this.event('star',5);
+        }else if(this.potions.ward||this.potions.phase){
+          const shielded=!!this.potions.ward;
+          if(shielded)this.potions.ward=false;
+          star.passed=true;this.popup(star.x-this.distance,star.y,shielded?'OSŁONA!':'PRZENIKASZ!');
+          this.burst(star.x-this.distance,star.y,14,shielded?'#b8d78a':'#a9ddf2',1.1,'leaf');
         }else{this.score=this.runPoints+this.bonus;this.die('You must dash through the pinecones.',star);return;}
       }
       // Despawn beyond the screen, independently of the boar's dash lunge.
       if(star.x-this.distance+Math.max(0,this.cameraX)<-CONE_OFFSCREEN_MARGIN)star.missed=true;
     }
+    const fairyPadding=this.potions.pixieMagnet?84:FAIRY_PICKUP_PADDING;
     for(const fairy of this.pixies){
       if(fairy.collected||fairy.missed)continue;
       fairy.bobPhase=fairy.nextBobPhase??0;fairy.wingTop=fairyBobOffset(fairy.bobPhase);
@@ -291,8 +299,8 @@ export class Game{
         fairy.localX=twip(fairy.localX+3);const platform=this.platforms[fairy.platformId];
         fairy.x=platform.centerX+fairy.localX;fairy.y=platform.y+fairy.localY;
       }else fairy.x+=3;
-      if(wx-32.55<fairy.x+29.5+FAIRY_PICKUP_PADDING&&wx+26.55>fairy.x-35.9-FAIRY_PICKUP_PADDING
-        &&p.y-55.95<fairy.y+fairy.wingTop+61.2+FAIRY_PICKUP_PADDING&&p.y-6.35>fairy.y+fairy.wingTop-FAIRY_PICKUP_PADDING){
+      if(wx-32.55<fairy.x+29.5+fairyPadding&&wx+26.55>fairy.x-35.9-fairyPadding
+        &&p.y-55.95<fairy.y+fairy.wingTop+61.2+fairyPadding&&p.y-6.35>fairy.y+fairy.wingTop-fairyPadding){
         fairy.collected=true;this.pixieChain++;const points=this.pixieChain*10;this.bonus+=points;
         this.popup(fairy.x-this.distance,fairy.y,'+'+points);this.burst(fairy.x-this.distance,fairy.y,10,'#ffffad');this.event('pixie');
       }
